@@ -105,10 +105,11 @@ const STATUS_ACTION: Record<Status, { label: string; hotkey: string }> = {
   [Status.DROPPED]: { label: 'Drop', hotkey: 'x' },
 }
 
-/** When a task falls due: the end of a span from today, or no date at all. */
+/** When a task falls due: tomorrow, the end of a span from today, or no date at all. */
 export const Due = {
   KEEP: 'keep',
   TODAY: 'today',
+  TOMORROW: 'tomorrow',
   WEEK: 'week',
   MONTH: 'month',
   YEAR: 'year',
@@ -194,14 +195,28 @@ type Dock = {
 
 type Write = { rel: string; what: string; at: string }
 
+/** A change Undo can set back: the note as it is now, the fields it had, and what to call it. */
+type LastChange = { rel: string; id: string; fields: Array<string>; subject: string; leavesNext: boolean }
+
+/** What a typed new task says: its title and the due date, priority and project its tokens name. */
+export type NewTask = { title: string; due: string | null; priority: string | null; project: string | null }
+
 /**
  * One fact the band shows: in the terminal `strong` at full strength and `rest` dim unless the
- * fact is an alert; on the desktop the shorter `badge`.
+ * fact is an alert; on the desktop the shorter `badge`. An overdue fact opens the band's choices
+ * for its `task`; the in-progress one names its `task` and opens it in the pane.
  */
-export type BandFact = { strong: string; rest: string; isAlert: boolean; badge: BadgeSpec }
+export type BandFact = { kind: 'overdue' | 'today' | 'doing' | 'inbox'; strong: string; rest: string; isAlert: boolean; badge: BadgeSpec; task?: Task }
 
-/** Whether the band shows: shown at start unless the option turns it off, ✕ hides it, /synapsidian shows it again. */
+/** How long the in-progress title in the band may run before it is cut. */
+const NOW_TITLE_MAX = 36
+
+/** Whether the band shows: shown at start unless the option turns it off, /synapsidian shows it again. */
 let showBand = true
+/** ✕ folds the band to one line that brings it back; /synapsidian unfolds it too. */
+let bandFolded = false
+/** Whether the band's second row, the choices for the most urgent overdue task, is open. */
+let deciding = false
 /** The surface session.start named; null in claude -p and the Agent SDK. */
 let startSurface: string | null = null
 let dock: Dock | null = null
@@ -213,6 +228,13 @@ let selected: string | null = null
 /** What the pane says while a key's change runs; null when idle. */
 let busy: string | null = null
 let writes: Array<Write> = []
+/** The dock's last change, which Undo sets back; null once undone, or after a task is added. */
+let lastChange: LastChange | null = null
+/** What the new-task field holds, and its key, which changes to draw an empty field after an add. */
+let capture = ''
+let captureRound = 0
+/** The terminal row the focus ring is on, whose status moves the pane's last line offers. */
+let focusedRow: string | null = null
 let pending: { cancel(): void } | null = null
 /**
  * How to start `synapsidian`: the bare name while PATH has it, else its script found on disk. The
@@ -399,14 +421,16 @@ export function bareTitle(t: Task): string {
 }
 
 /**
- * The last day of the span a due option names, counted from `today`: today itself, this week's
- * Sunday (ISO weeks end on Sunday), the month's or the year's last day; null for no due date.
+ * The day a due option names, counted from `today`: today itself, tomorrow, this week's Sunday
+ * (ISO weeks end on Sunday), the month's or the year's last day; null for no due date.
  */
 export function dueDate(due: Exclude<Due, typeof Due.KEEP>, today: string): string | null {
   const [y, m, d] = today.split('-').map(Number)
   switch (due) {
     case Due.TODAY:
       return today
+    case Due.TOMORROW:
+      return addDays(today, 1)
     case Due.WEEK:
       return addDays(today, (7 - new Date(Date.UTC(y, m - 1, d)).getUTCDay()) % 7)
     case Due.MONTH:
@@ -436,16 +460,28 @@ export function change(what: Change, task: Task, today: string): { fields: Array
     : { fields: ['due=' + date], subject: 'move ' + id + ' to ' + date }
 }
 
-async function act($, task: Task, what: Change): Promise<void> {
-  if (busy !== null || dock === null) return
-  const { fields, subject } = change(what, task, dock.today)
+/**
+ * The fields that set a change back: the old status (and, after Done, no `done_on`), or the old
+ * due date, empty to clear it.
+ */
+export function undoFields(what: Change, task: Task): Array<string> {
+  if ('status' in what) return ['status=' + statusOf(task), ...(what.status === Status.DONE ? ['done_on='] : [])]
+  return ['due=' + (task.due ?? '')]
+}
+
+/**
+ * One change to one note: `synapsidian note set`, then `synapsidian commit` of every file it
+ * touched (a move's old path, a recurring task's next occurrence). The `note set` answer, or null
+ * when nothing changed.
+ */
+async function write($, rel: string, id: string, fields: Array<string>, subject: string): Promise<any> {
   busy = subject
   $.ui.invalidate('ui.render')
   try {
-    const set = await runSynapsidian($, 'note', ['set', '--file', task.rel, ...fields.flatMap((f) => ['--field', f])])
+    const set = await runSynapsidian($, 'note', ['set', '--file', rel, ...fields.flatMap((f) => ['--field', f])])
     if (!set?.ok) {
-      $.ui.toast(shortId(task) + ' unchanged: ' + (set?.error ?? 'synapsidian note set failed'), { timeoutMs: 8000 })
-      return
+      $.ui.toast(id + ' unchanged: ' + (set?.error ?? 'synapsidian note set failed'), { timeoutMs: 8000 })
+      return null
     }
     const files = [set.rel, set.from, set.next?.rel].filter(Boolean)
     const commit = await runSynapsidian($, 'commit', ['--skill', 'task', '--message', subject + ' (dock)', ...files])
@@ -453,6 +489,117 @@ async function act($, task: Task, what: Change): Promise<void> {
     if (commit?.ok) $.ui.toast(subject + next)
     else $.ui.toast(subject + ', not committed: ' + (commit?.error ?? 'synapsidian commit failed'), { timeoutMs: 8000 })
     writes = [{ rel: set.rel, what: subject, at: await clockTime($) }, ...writes].slice(0, 30)
+    await refresh($, true)
+    return set
+  } finally {
+    busy = null
+    $.ui.invalidate('ui.render')
+  }
+}
+
+async function act($, task: Task, what: Change): Promise<void> {
+  if (busy !== null || dock === null) return
+  const { fields, subject } = change(what, task, dock.today)
+  const set = await write($, task.rel, shortId(task), fields, subject)
+  if (set === null) return
+  lastChange = { rel: set.rel, id: shortId(task), fields: undoFields(what, task), subject, leavesNext: Boolean(set.next) }
+  $.ui.invalidate('ui.render')
+}
+
+/** Set the last change back, as one more commit; a failed undo stays on offer. */
+async function undo($): Promise<void> {
+  if (busy !== null || lastChange === null) return
+  const last = lastChange
+  lastChange = null
+  const set = await write($, last.rel, last.id, last.fields, 'undo: ' + last.subject)
+  if (set === null) lastChange = last
+  $.ui.invalidate('ui.render')
+}
+
+/** Two names for one project: case aside, and a `-` or `_` typed for a space. */
+function sameName(a: string, b: string): boolean {
+  const plain = (s: string) => s.toLowerCase().replace(/[-_\s]+/g, ' ')
+  return plain(a) === plain(b)
+}
+
+/**
+ * A typed task, read as its title and tokens: `due:` a span (`today`, `tomorrow`, `week`,
+ * `month`, `year`), a weekday (today or the next one) or a date; `!high`, `!medium`, `!low`; and
+ * `#Project`, a project the brief lists, matched without case, with `-` for a space. A token it
+ * can't read stays in the title, so nothing typed is lost.
+ */
+export function parseNewTask(text: string, today: string, projects: Array<string>): NewTask {
+  const parsed: NewTask = { title: '', due: null, priority: null, project: null }
+  const words: Array<string> = []
+  for (const word of text.trim().split(/\s+/).filter(Boolean)) {
+    const due = /^due:(\S+)$/i.exec(word)?.[1].toLowerCase()
+    const priority = /^!(high|medium|low)$/i.exec(word)?.[1].toLowerCase()
+    const project = /^#(\S+)$/.exec(word)?.[1]
+    if (due !== undefined) {
+      const span = Object.values(Due).find((d) => d === due && d !== Due.KEEP && d !== Due.NONE) as Exclude<Due, typeof Due.KEEP> | undefined
+      const weekday = due.length >= 3 ? WEEKDAYS.findIndex((w) => w.toLowerCase().startsWith(due)) : -1
+      if (span) parsed.due = dueDate(span, today)
+      else if (/^\d{4}-\d{2}-\d{2}$/.test(due)) parsed.due = due
+      else if (weekday >= 0 && due.length >= 3) parsed.due = addDays(today, (weekday - utcDate(today).getUTCDay() + 7) % 7)
+      else words.push(word)
+    } else if (priority !== undefined) {
+      parsed.priority = priority
+    } else if (project !== undefined && projects.some((p) => sameName(p, project))) {
+      parsed.project = projects.find((p) => sameName(p, project)) ?? null
+    } else {
+      words.push(word)
+    }
+  }
+  parsed.title = words.join(' ')
+  return parsed
+}
+
+/** The `--field` values `synapsidian note new --type task` gets; the title is the summary too, as a start. */
+export function newTaskFields(t: NewTask): Array<string> {
+  return [
+    'summary=' + t.title,
+    ...(t.priority ? ['priority=' + t.priority] : []),
+    ...(t.due ? ['due=' + t.due] : []),
+    ...(t.project ? ['project=' + t.project] : []),
+    'source=manual',
+  ]
+}
+
+/** What the field's line under it says the Enter will add. */
+export function newTaskPreview(t: NewTask, today: string): string {
+  if (!t.title) return 'Type the title first'
+  const bits = ['Adds “' + t.title + '”']
+  if (t.due) bits.push('due ' + shortDate(t.due, today))
+  if (t.priority) bits.push(t.priority)
+  if (t.project) bits.push(t.project)
+  return bits.join(' · ')
+}
+
+/** Add a task with `synapsidian note new`, which assigns its id, and commit it. */
+async function addTask($, text: string): Promise<void> {
+  if (busy !== null || dock === null || !dock.ok) return
+  const t = parseNewTask(text, dock.today, dock.projects ?? [])
+  if (!t.title) {
+    $.ui.toast('A new task needs a title')
+    return
+  }
+  busy = 'add ' + t.title
+  $.ui.invalidate('ui.render')
+  try {
+    const made = await runSynapsidian($, 'note', ['new', '--type', 'task', '--title', t.title, ...newTaskFields(t).flatMap((f) => ['--field', f])])
+    if (!made?.ok) {
+      $.ui.toast('Task not added: ' + (made?.error ?? 'synapsidian note new failed'), { timeoutMs: 8000 })
+      return
+    }
+    const subject = 'add ' + (made.id ? made.id + ' ' : '') + t.title
+    const commit = await runSynapsidian($, 'commit', ['--skill', 'task', '--message', subject + ' (dock)', made.rel])
+    if (commit?.ok) $.ui.toast(subject)
+    else $.ui.toast(subject + ', not committed: ' + (commit?.error ?? 'synapsidian commit failed'), { timeoutMs: 8000 })
+    writes = [{ rel: made.rel, what: subject, at: await clockTime($) }, ...writes].slice(0, 30)
+    capture = ''
+    captureRound += 1
+    // Undo sets a field back; it can't take an added note away, so it offers nothing after an add.
+    lastChange = null
     await refresh($, true)
   } finally {
     busy = null
@@ -500,29 +647,37 @@ function sectionTasks(d: Dock, key: string): Array<Task> {
 export function bandFacts(d: Dock | null): Array<BandFact> {
   if (d === null || !d.ok) return []
   const facts: Array<BandFact> = []
-  const overdue = sectionTasks(d, 'overdue')
+  const overdue = byPriority(sectionTasks(d, 'overdue'))
   if (overdue.length === 1) {
     const late = -(overdue[0].days ?? 0)
     facts.push({
+      kind: 'overdue',
       strong: shortId(overdue[0]),
       rest: ' ' + dayCount(late) + ' overdue',
       isAlert: true,
       badge: { label: shortId(overdue[0]) + ' · ' + late + 'd late', tone: Badge.ALERT },
+      task: overdue[0],
     })
   } else if (overdue.length > 1) {
-    facts.push({ strong: String(overdue.length), rest: ' overdue', isAlert: true, badge: { label: overdue.length + ' overdue', tone: Badge.ALERT } })
+    facts.push({ kind: 'overdue', strong: String(overdue.length), rest: ' overdue', isAlert: true, badge: { label: overdue.length + ' overdue', tone: Badge.ALERT }, task: overdue[0] })
   }
   const dueToday = sectionTasks(d, 'today')
   if (dueToday.length) {
-    facts.push({ strong: String(dueToday.length), rest: ' due today', isAlert: false, badge: { label: dueToday.length + ' today', tone: Badge.PAUSED } })
+    facts.push({ kind: 'today', strong: String(dueToday.length), rest: ' due today', isAlert: false, badge: { label: dueToday.length + ' today', tone: Badge.PAUSED } })
   }
-  const doing = d.open.length ? d.open.filter((t) => t.status === Status.DOING) : sectionTasks(d, 'doing')
+  const doing = byPriority(d.open.length ? d.open.filter((t) => t.status === Status.DOING) : sectionTasks(d, 'doing'))
   if (doing.length) {
-    const strong = doing.length === 1 ? shortId(doing[0]) : String(doing.length)
-    const mark = STATE_MARK[State.DOING].glyph
-    facts.push({ strong, rest: ' in progress', isAlert: false, badge: { label: strong + ' in progress', tone: Badge.OK, mark } })
+    const title = bareTitle(doing[0])
+    facts.push({
+      kind: 'doing',
+      strong: title.length > NOW_TITLE_MAX ? title.slice(0, NOW_TITLE_MAX - 1) + '…' : title,
+      rest: doing.length > 1 ? ' +' + (doing.length - 1) : '',
+      isAlert: false,
+      badge: { label: 'Now', tone: Badge.OK, mark: STATE_MARK[State.DOING].glyph },
+      task: doing[0],
+    })
   }
-  if (d.inbox) facts.push({ strong: String(d.inbox), rest: ' in Inbox', isAlert: false, badge: { label: 'Inbox ' + d.inbox, tone: Badge.QUIET } })
+  if (d.inbox) facts.push({ kind: 'inbox', strong: String(d.inbox), rest: ' in Inbox', isAlert: false, badge: { label: 'Inbox ' + d.inbox, tone: Badge.QUIET } })
   return facts
 }
 
@@ -534,6 +689,15 @@ async function canDraw($): Promise<boolean> {
   } catch {
     return false
   }
+}
+
+/** Open the pane on one task's details, in the tab that lists it. */
+async function showTask($, t: Task): Promise<void> {
+  deciding = false
+  selected = t.rel
+  tab = dock?.ok && dock.sections.some((s) => s.tasks.some((x) => x.rel === t.rel)) ? Tab.TODAY : Tab.PROJECTS
+  $.ui.invalidate('ui.render')
+  await openPane($)
 }
 
 /** Open the dock's pane; false where nothing can draw it (claude -p). */
@@ -624,6 +788,19 @@ export function facts(t: Task, today: string): Array<[string, string]> {
   return pairs
 }
 
+/** A task to do and nothing more: not started, not waiting, not blocked, not closed. */
+export function isPlainTodo(t: Task): boolean {
+  return statusOf(t) === Status.TODO && stateOf(t) === State.TODO
+}
+
+/** How many of a project's open tasks are in progress, waiting and blocked, for its heading. */
+export function stateCounts(tasks: Array<Task>): Array<BadgeSpec> {
+  return [State.DOING, State.WAITING, State.BLOCKED].flatMap((state) => {
+    const n = tasks.filter((t) => stateOf(t) === state).length
+    return n ? [{ label: String(n), tone: STATE_MARK[state].badge, mark: STATE_MARK[state].glyph }] : []
+  })
+}
+
 /** A task's state as a badge: its mark and name; a closed task in the Projects tab says its status. */
 export function statusBadge(t: Task): BadgeSpec {
   const status = statusOf(t)
@@ -686,6 +863,7 @@ export function statusOptions(): Array<Option> {
 export function dueOptions(t: Task, today: string): Array<Option> {
   const spans: Array<[Exclude<Due, typeof Due.KEEP | typeof Due.NONE>, string]> = [
     [Due.TODAY, 'Today'],
+    [Due.TOMORROW, 'Tomorrow'],
     [Due.WEEK, 'This week'],
     [Due.MONTH, 'This month'],
     [Due.YEAR, 'This year'],
@@ -801,6 +979,7 @@ export function register(on, options: Record<string, unknown> = {}) {
     // app reports false there too, yet draws the band. An app attached now counts as a surface.
     if (!(await canDraw($))) return { text: summaryText(dock) }
     showBand = true
+    bandFolded = false
     $.ui.invalidate('ui.render')
     // `/synapsidian tasks` also opens the pane, for the keyboard.
     if ((e.args ?? '').trim() === 'tasks') await openPane($)
@@ -832,33 +1011,114 @@ export function register(on, options: Record<string, unknown> = {}) {
     return result
   })
 
-  // One row: the synapsidian mark, what needs attention, then Tasks and the native close. Other mods'
-  // bands go under it. In the apps a button is taller than a line of text, so there the row keeps
-  // a step of space above and below, or its buttons overlap those of the bands around it.
+  // Where the pane's focus ring is: a task row's moves go on the pane's last line in the terminal.
+  // The ring's own keys (a row, a footer move) keep it; any other stop clears it.
+  on('ui.focus', { component: 'Pane' }, async ($, e, next) => {
+    try {
+      if (e.requestId === PANE) {
+        const element = typeof e.element === 'string' ? e.element : ''
+        const row = element.startsWith('task-') ? element.slice('task-'.length) : element.startsWith('row-act-') ? focusedRow : null
+        if (row !== focusedRow) {
+          focusedRow = row
+          $.ui.invalidate('ui.render')
+        }
+      }
+    } catch (error) {
+      $.ui.log('synapsidian dock: ' + errorText(error), { to: 'debug' })
+    }
+    return next(e)
+  })
+
+  // The band: the synapsidian mark, what needs attention, then Tasks and the native close; under it,
+  // once asked, the choices for the most urgent overdue task. ✕ folds it to one line that brings
+  // it back. Other mods' bands go under it. In the apps a button is taller than a line of text, so
+  // there each row keeps a step of space above and below, or its buttons overlap those around it.
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
     if (!showBand || !dock?.ok) return next(e)
     const { Box, Text, Button, Svg } = $.ui.resolve(e)
     const theirs = await next(e)
     const isTerminal = e.surface === 'terminal'
-    const mark = isTerminal
-      ? Text({ color: Tone.ACCENT, children: ['✻'] })
-      : Svg({ source: SYNAPSIDIAN_MARK, alt: 'Synapsidian', width: SYNAPSIDIAN_MARK_PX, height: SYNAPSIDIAN_MARK_PX })
+    const today = dock.today
+    const mark = (px: number) =>
+      isTerminal ? Text({ color: Tone.ACCENT, children: ['✻'] }) : Svg({ source: SYNAPSIDIAN_MARK, alt: 'Synapsidian', width: px, height: px })
+    const redraw = () => $.ui.invalidate('ui.render')
+    /** As in the pane: the terminal draws `d: Done`, the desktop a button that says it all. */
+    const hotkeyProps = (hotkey: string) => (isTerminal ? { hotkey, plain: true } : {})
+    const withTheirs = (rows: Array<unknown>) => Box({ flexDirection: 'column', children: [...rows, ...(theirs ? [theirs] : [])] })
+
+    if (bandFolded) {
+      return withTheirs([
+        Box({
+          key: 'dock-folded',
+          flexDirection: 'row',
+          alignItems: 'center',
+          columnGap: 1,
+          ...(isTerminal ? {} : { paddingY: 'xs' }),
+          children: [
+            mark(18),
+            Text({ dimColor: true, children: ['Synapsidian hidden'] }),
+            Button({
+              key: 'dock-show',
+              label: 'Show',
+              plain: true,
+              onPress: () => {
+                bandFolded = false
+                redraw()
+              },
+            }),
+          ],
+        }),
+      ])
+    }
+
     const said = bandFacts(dock)
+    const overdue = said.find((fact) => fact.kind === 'overdue')
+    if (!overdue) deciding = false
     const nothing = [Text({ dimColor: true, wrap: 'truncate-end', children: ['Nothing overdue, due today or in progress'] })]
-    const factBadgeBoxes = said.length ? said.map((fact, i) => badgeBox(Svg, fact.badge, 'fact-' + i)) : nothing
+    const toggleDecide = () => {
+      deciding = !deciding
+      redraw()
+    }
+    function desktopFact(fact: BandFact, i: number) {
+      const badge = badgeBox(Svg, fact.badge, 'fact-' + i)
+      if (fact.kind === 'overdue') {
+        return Box({ flexDirection: 'row', alignItems: 'center', columnGap: 'xs', children: [badge, Button({ key: 'dock-decide', label: 'Decide', plain: true, onPress: toggleDecide })] })
+      }
+      if (fact.kind === 'doing' && fact.task) {
+        const t = fact.task
+        return Box({
+          flexDirection: 'row',
+          alignItems: 'center',
+          columnGap: 'xs',
+          flexShrink: 1,
+          minWidth: 0,
+          children: [badge, Button({ key: 'dock-now', label: fact.strong + fact.rest, plain: true, onPress: () => showTask($, t) })],
+        })
+      }
+      return badge
+    }
+    function terminalFact(fact: BandFact) {
+      const strong = Text({ weight: fact.isAlert ? 'semibold' : 'medium', children: [fact.strong] })
+      const rest = Text({ dimColor: !fact.isAlert, children: [fact.rest] })
+      if (fact.kind === 'overdue') {
+        return Button({ key: 'dock-decide', label: fact.strong + fact.rest, plain: true, onPress: toggleDecide, children: [Text({ color: Tone.ALERT, children: [strong, rest] })] })
+      }
+      if (fact.kind === 'doing' && fact.task) {
+        const t = fact.task
+        return Button({
+          key: 'dock-now',
+          label: fact.strong + fact.rest,
+          plain: true,
+          onPress: () => showTask($, t),
+          children: [Text({ color: Tone.OK, children: [STATE_MARK[State.DOING].glyph] }), ' ', strong, rest],
+        })
+      }
+      return Text({ wrap: 'truncate-end', children: [strong, rest] })
+    }
     const factTexts = said.length
-      ? said.flatMap((fact, i) => [
-          ...(i ? [Text({ dimColor: true, children: ['·'] })] : []),
-          Text({
-            wrap: 'truncate-end',
-            color: fact.isAlert ? Tone.ALERT : undefined,
-            children: [
-              Text({ weight: fact.isAlert ? 'semibold' : 'medium', children: [fact.strong] }),
-              Text({ dimColor: !fact.isAlert, children: [fact.rest] }),
-            ],
-          }),
-        ])
+      ? said.flatMap((fact, i) => [...(i ? [Text({ dimColor: true, children: ['·'] })] : []), terminalFact(fact)])
       : nothing
+    const factBoxes = said.length ? said.map(desktopFact) : nothing
     const row = Box({
       key: 'dock-row',
       flexDirection: 'row',
@@ -874,11 +1134,11 @@ export function register(on, options: Record<string, unknown> = {}) {
           columnGap: 1,
           flexShrink: 1,
           children: [
-            mark,
+            mark(SYNAPSIDIAN_MARK_PX),
             Text({ weight: 'semibold', children: ['Synapsidian'] }),
             isTerminal
               ? Box({ flexDirection: 'row', columnGap: 1, marginLeft: 1, flexShrink: 1, children: factTexts })
-              : Box({ flexDirection: 'row', alignItems: 'center', columnGap: 'xs', marginLeft: 1, flexShrink: 1, flexWrap: 'wrap', children: factBadgeBoxes }),
+              : Box({ flexDirection: 'row', alignItems: 'center', columnGap: 'xs', marginLeft: 1, flexShrink: 1, flexWrap: 'wrap', children: factBoxes }),
           ],
         }),
         Box({
@@ -895,20 +1155,49 @@ export function register(on, options: Record<string, unknown> = {}) {
               // The desktop draws a plain Button without chrome, so there the ✕ is a bare close icon.
               ...(isTerminal ? {} : { plain: true, dimColor: true }),
               onPress: () => {
-                showBand = false
-                $.ui.invalidate('ui.render')
+                bandFolded = true
+                deciding = false
+                redraw()
               },
             }),
           ],
         }),
       ],
     })
-    return Box({ flexDirection: 'column', children: [row, ...(theirs ? [theirs] : [])] })
+    if (!deciding || !overdue?.task) return withTheirs([row])
+
+    // The choices for the most urgent overdue task, so a late task gets a decision in one press.
+    const t = overdue.task
+    const many = sectionTasks(dock, 'overdue').length
+    const late = dayCount(-daysUntil(t as Task & { due: string }, today))
+    const choice = (key: string, label: string, hotkey: string, onPress: () => void, isPrimary = false) =>
+      Button({ key: 'decide-' + key, label, ...hotkeyProps(hotkey), ...(isPrimary && !isTerminal ? { variant: 'primary' } : {}), onPress })
+    const decide = Box({
+      key: 'dock-decide-row',
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      alignItems: 'center',
+      columnGap: isTerminal ? 2 : 'xs',
+      rowGap: 'xs',
+      ...(isTerminal ? { marginLeft: 2 } : { paddingBottom: 'sm' }),
+      children: [
+        Text({
+          wrap: 'truncate-end',
+          children: [Text({ weight: 'semibold', children: [shortId(t)] }), ' ' + bareTitle(t) + ' is ' + late + ' late' + (many > 1 ? ' (1 of ' + many + ')' : '')],
+        }),
+        choice('done', 'Done', 'd', () => act($, t, { status: Status.DONE }), true),
+        choice('tomorrow', 'Tomorrow', 'm', () => act($, t, { due: Due.TOMORROW })),
+        choice('week', 'This week', 'e', () => act($, t, { due: Due.WEEK })),
+        choice('drop', 'Drop', 'x', () => act($, t, { status: Status.DROPPED })),
+        Button({ key: 'decide-open', label: 'Open', ...hotkeyProps('o'), ...(isTerminal ? {} : { plain: true }), onPress: () => showTask($, t) }),
+      ],
+    })
+    return withTheirs([row, decide])
   })
 
   on('ui.render', { component: 'Pane' }, async ($, e, next) => {
     if (e.requestId !== PANE) return next(e)
-    const { Box, Text, Button, Select, Svg } = $.ui.resolve(e)
+    const { Box, Text, Button, Input, Select, Svg } = $.ui.resolve(e)
     const isTerminal = e.surface === 'terminal'
     /** Room for a title in the terminal, after the mark and id (about 8 cells) and a due label. */
     const columns = Math.max(20, (e.props?.bodyColumns ?? 80) - 20)
@@ -1024,7 +1313,8 @@ export function register(on, options: Record<string, unknown> = {}) {
               ? []
               : [when.tone === null ? Text({ size: 'footnote', dimColor: true, tabular: true, children: [when.label] }) : badgeBox(Svg, { label: when.label, tone: when.tone })]),
             ...(priority ? [badgeBox(Svg, priority)] : []),
-            badgeBox(Svg, statusBadge(t)),
+            // To do is where a task starts, so a row says its state only when it says something.
+            ...(isPlainTodo(t) ? [] : [badgeBox(Svg, statusBadge(t))]),
           ]
       const meta = Box({ flexDirection: 'row', alignItems: 'center', columnGap: 'xs', flexShrink: 0, children: badges })
       // A hover may only reveal, never hide, so the moves show beside the badges, in the room the
@@ -1107,15 +1397,19 @@ export function register(on, options: Record<string, unknown> = {}) {
             rowGap: 'xs',
             children: factBadges(t, today).map((spec, i) => badgeBox(Svg, spec, 'fact-' + i)),
           })
-      const moves = nextStatuses(t).map((status, i) =>
-        Button({
-          key: 'act-' + status,
-          label: STATUS_ACTION[status].label,
-          ...hotkeyProps(STATUS_ACTION[status].hotkey),
-          ...(i === 0 ? { variant: 'primary' } : {}),
-          onPress: () => setStatus(t, status),
-        }),
-      )
+      const moves = [
+        ...nextStatuses(t).map((status, i) =>
+          Button({
+            key: 'act-' + status,
+            label: STATUS_ACTION[status].label,
+            ...hotkeyProps(STATUS_ACTION[status].hotkey),
+            ...(i === 0 ? { variant: 'primary' } : {}),
+            onPress: () => setStatus(t, status),
+          }),
+        ),
+        // The move a task gets most often, a day later, in one press.
+        ...(t.due === dueDate(Due.TOMORROW, today) ? [] : [Button({ key: 'act-tomorrow', label: 'Tomorrow', ...hotkeyProps('m'), onPress: () => act($, t, { due: Due.TOMORROW }) })]),
+      ]
       const pickers = [
         Select({
           key: 'task-status',
@@ -1203,9 +1497,13 @@ export function register(on, options: Record<string, unknown> = {}) {
       ]
     }
 
-    /** A section's title and its count, which the desktop draws as a badge, red under Overdue. */
-    function heading(key: string, title: string, count: number) {
+    /**
+     * A section's title and its count, which the desktop draws as a badge, red under Overdue. A
+     * project's heading also counts its tasks in progress, waiting and blocked.
+     */
+    function heading(key: string, title: string, tasks: Array<Task>) {
       const isOverdue = key === 'overdue'
+      const states = key.startsWith('project-') ? stateCounts(tasks) : []
       return Box({
         flexDirection: 'row',
         alignItems: 'center',
@@ -1215,8 +1513,35 @@ export function register(on, options: Record<string, unknown> = {}) {
         children: [
           Text({ weight: 'semibold', color: isOverdue ? Tone.ALERT : undefined, children: [title] }),
           isTerminal
-            ? Text({ dimColor: true, tabular: true, children: [String(count)] })
-            : badgeBox(Svg, { label: String(count), tone: isOverdue ? Badge.ALERT : Badge.QUIET }),
+            ? Text({
+                dimColor: true,
+                tabular: true,
+                children: [String(tasks.length), ...states.map((spec) => '  ' + spec.mark + ' ' + spec.label)],
+              })
+            : Box({
+                flexDirection: 'row',
+                alignItems: 'center',
+                columnGap: 'xs',
+                children: [
+                  badgeBox(Svg, { label: String(tasks.length), tone: isOverdue ? Badge.ALERT : Badge.QUIET }),
+                  ...states.map((spec, i) => badgeBox(Svg, spec, 'state-' + i)),
+                ],
+              }),
+        ],
+      })
+    }
+
+    /** Text that tells what an empty tab will hold, and how to fill it. */
+    function empty(key: string, lines: Array<string>, extra: Array<unknown> = []) {
+      return Box({
+        key,
+        flexDirection: 'column',
+        rowGap: isTerminal ? 0 : 'xs',
+        ...(isTerminal ? {} : { paddingX: 1 }),
+        children: [
+          Text({ children: [lines[0]] }),
+          ...lines.slice(1).map((line) => Text({ dimColor: true, size: 'footnote', wrap: 'wrap', children: [line] })),
+          ...extra,
         ],
       })
     }
@@ -1242,6 +1567,7 @@ export function register(on, options: Record<string, unknown> = {}) {
     }
     const d = dock
     const today = d.today
+    const projects = d.projects ?? []
 
     const context = [...d.meetings.map((m) => m.title.replace(today + ' ', '')), ...(d.inbox ? ['Inbox ' + d.inbox] : [])]
     const header = Box({
@@ -1257,6 +1583,37 @@ export function register(on, options: Record<string, unknown> = {}) {
         ...(context.length ? [Text({ size: 'footnote', dimColor: true, wrap: 'truncate-end', children: [context.join(' · ')] })] : []),
       ],
     })
+
+    // A new task in one line: Enter runs `synapsidian note new`, and the line under the field says
+    // what the tokens set while it is typed.
+    const tokens = 'due:fri  !high' + (projects.length ? '  #' + projects[0].replace(/ /g, '-') : '')
+    const typed = parseNewTask(capture, today, projects)
+    const newTask = Box({
+      key: 'new-task',
+      flexDirection: 'column',
+      rowGap: 0,
+      children: [
+        Input({
+          key: 'new-task-' + captureRound,
+          label: isTerminal ? '+' : undefined,
+          placeholder: 'New task…  ' + tokens,
+          value: capture,
+          submitLabel: 'add',
+          onInput: (value: string) => {
+            capture = value
+            redraw()
+          },
+          onSubmit: (value: string) => addTask($, value),
+        }),
+        Text({
+          size: 'footnote',
+          dimColor: true,
+          wrap: 'truncate-end',
+          children: [capture.trim() ? newTaskPreview(typed, today) : 'Enter adds it; ' + tokens + ' set the due date, priority' + (projects.length ? ' and project' : '')],
+        }),
+      ],
+    })
+
     const tabs = Box({
       flexDirection: 'row',
       columnGap: isTerminal ? 3 : 'xs',
@@ -1264,8 +1621,11 @@ export function register(on, options: Record<string, unknown> = {}) {
     })
 
     const body: Array<unknown> = []
+    let listed: Array<{ key: string; heading: string; tasks: Array<Task> }> = []
     if (tab === Tab.WRITES) {
-      if (!writes.length) body.push(Text({ dimColor: true, children: ['No vault changes in this session yet.'] }))
+      if (!writes.length) {
+        body.push(empty('empty-writes', ['No vault changes in this session yet.', 'Notes Claude writes in the vault, and every change made here, show up with the time.']))
+      }
       for (const w of writes) {
         body.push(
           Box({
@@ -1280,18 +1640,19 @@ export function register(on, options: Record<string, unknown> = {}) {
         )
       }
     } else {
-      const listed = groups(d, tab)
+      listed = groups(d, tab)
       if (!listed.some((g) => g.tasks.some((t) => t.rel === selected))) selected = null
-      if (!listed.length) {
+      if (!listed.length && tab === Tab.TODAY) {
+        const open = d.open.length
         body.push(
-          Box({
-            flexDirection: 'column',
-            children: [
-              Text({ children: ['Nothing overdue, due today or in progress.'] }),
-              Text({ dimColor: true, size: 'footnote', children: ['Add a task with /synapsidian:task.'] }),
-            ],
-          }),
+          empty(
+            'empty-today',
+            ['Nothing overdue, due today or in progress.', open ? open + ' open ' + (open === 1 ? 'task waits' : 'tasks wait') + ' under Projects; add a new one in the field above.' : 'Add a task in the field above.'],
+            open ? [Button({ key: 'empty-projects', label: 'Show projects', ...hotkeyProps('2'), ...(isTerminal ? {} : { variant: 'secondary' }), onPress: () => { tab = Tab.PROJECTS; redraw() } })] : [],
+          ),
         )
+      } else if (!listed.length) {
+        body.push(empty('empty-projects', ['No open tasks.', 'Add one in the field above.']))
       }
       for (const g of listed) {
         body.push(
@@ -1299,7 +1660,7 @@ export function register(on, options: Record<string, unknown> = {}) {
             key: 'section-' + g.key,
             flexDirection: 'column',
             children: [
-              heading(g.key, g.heading, g.tasks.length),
+              heading(g.key, g.heading, g.tasks),
               ...g.tasks.flatMap((t) => {
                 const isOpen = t.rel === selected
                 return isOpen ? openTask(t, today) : [taskRow(t, false, today)]
@@ -1309,10 +1670,62 @@ export function register(on, options: Record<string, unknown> = {}) {
         )
       }
     }
+
+    // The pane's last line: in the terminal the status moves of the row the focus ring is on, so a
+    // key acts on it without opening it; then the dock's last change with Undo.
+    const focused = isTerminal && selected === null && busy === null ? listed.flatMap((g) => g.tasks).find((t) => t.rel === focusedRow) : undefined
+    const footer: Array<unknown> = []
+    if (focused) {
+      footer.push(
+        Box({
+          key: 'row-moves',
+          flexDirection: 'row',
+          flexWrap: 'wrap',
+          columnGap: 2,
+          children: [
+            Text({ dimColor: true, children: [shortId(focused)] }),
+            ...nextStatuses(focused).map((status) =>
+              Button({ key: 'row-act-' + status, label: STATUS_ACTION[status].label, hotkey: STATUS_ACTION[status].hotkey, plain: true, onPress: () => setStatus(focused, status) }),
+            ),
+            ...(focused.due === dueDate(Due.TOMORROW, today) ? [] : [Button({ key: 'row-act-tomorrow', label: 'Tomorrow', hotkey: 'm', plain: true, onPress: () => act($, focused, { due: Due.TOMORROW }) })]),
+          ],
+        }),
+      )
+    }
+    if (lastChange !== null && busy === null) {
+      const last = lastChange
+      footer.push(
+        Box({
+          key: 'last-change',
+          flexDirection: 'row',
+          alignItems: 'center',
+          columnGap: isTerminal ? 2 : 'xs',
+          ...(isTerminal ? {} : { paddingX: 1 }),
+          children: [
+            Text({
+              size: 'footnote',
+              dimColor: true,
+              wrap: 'truncate-end',
+              children: ['Last change: ' + last.subject + (last.leavesNext ? ' (Undo keeps the next occurrence)' : '')],
+            }),
+            Button({ key: 'undo', label: 'Undo', ...hotkeyProps('u'), ...(isTerminal ? {} : { plain: true }), onPress: () => undo($) }),
+          ],
+        }),
+      )
+    } else if (busy !== null && selected === null) {
+      footer.push(Text({ key: 'busy', color: Tone.PAUSED, size: 'footnote', children: [busy + '…'] }))
+    }
+
     return Box({
       flexDirection: 'column',
       rowGap: 1,
-      children: [header, tabs, Box({ flexDirection: 'column', rowGap: 1, marginTop: isTerminal ? 0 : 1, children: body })],
+      children: [
+        header,
+        newTask,
+        tabs,
+        Box({ flexDirection: 'column', rowGap: 1, marginTop: isTerminal ? 0 : 1, children: body }),
+        ...(footer.length ? [Box({ key: 'pane-foot', flexDirection: 'column', rowGap: 0, marginTop: isTerminal ? 0 : 1, children: footer })] : []),
+      ],
     })
   })
 }

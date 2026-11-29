@@ -19,9 +19,15 @@ import {
   obsidianUrl,
   priorityBadge,
   shortDate,
+  isPlainTodo,
+  newTaskFields,
+  newTaskPreview,
+  parseNewTask,
+  stateCounts,
   stateOf,
   statusBadge,
   statusOptions,
+  undoFields,
 } from '../hooks/register.ts'
 
 const VAULT = '/vault'
@@ -195,10 +201,11 @@ test('with show_dock_band off the band stays hidden at session start until /syna
 test('the band names the overdue task, what is in progress and the inbox', async ($, on) => {
   stubWorld(on)
   await start($)
-  expect(bandFacts(STATE)).toEqual([
-    { strong: 'T33', rest: ' 16 days overdue', isAlert: true, badge: { label: 'T33 · 16d late', tone: 'alert' } },
-    { strong: '2', rest: ' in progress', isAlert: false, badge: { label: '2 in progress', tone: 'ok', mark: '●' } },
-    { strong: '2', rest: ' in Inbox', isAlert: false, badge: { label: 'Inbox 2', tone: 'quiet' } },
+  // The in-progress fact names the likeliest task (T16 is high) and counts the rest.
+  expect(bandFacts(STATE).map(({ task: t, ...fact }) => ({ ...fact, task: t?.id }))).toEqual([
+    { kind: 'overdue', strong: 'T33', rest: ' 16 days overdue', isAlert: true, badge: { label: 'T33 · 16d late', tone: 'alert' }, task: 'T33' },
+    { kind: 'doing', strong: 'Do the thing', rest: ' +1', isAlert: false, badge: { label: 'Now', tone: 'ok', mark: '●' }, task: 'T16' },
+    { kind: 'inbox', strong: '2', rest: ' in Inbox', isAlert: false, badge: { label: 'Inbox 2', tone: 'quiet' }, task: undefined },
   ])
   const terminal = await $.ui.mount({ ...BAND, surface: 'terminal' })
   expect(await terminal.find({ type: 'Text', text: '✻' })).toBeDefined()
@@ -208,7 +215,7 @@ test('the band names the overdue task, what is in progress and the inbox', async
   expect(await desktop.find({ type: 'Svg' })).toMatchObject({ props: { alt: 'Synapsidian', width: 26, height: 26 } })
   expect(await desktop.find({ key: 'dock-hide' })).toMatchObject({ props: { role: 'dismiss', label: '✕', plain: true } })
   const facts = svgs(await desktop.find({ key: 'dock-facts' }))
-  expect(facts.map((s) => s.props.alt)).toEqual(['Synapsidian', 'T33 · 16d late', '● 2 in progress', 'Inbox 2'])
+  expect(facts.map((s) => s.props.alt)).toEqual(['Synapsidian', 'T33 · 16d late', '● Now', 'Inbox 2'])
   expect(facts[1].props.height).toBe(18)
   expect(facts[1].props.source).toContain('#ef7a6a')
 })
@@ -254,7 +261,8 @@ test('rows and the open card say state, due date and priority as badges on the d
       .map((s) => s.props?.alt)
       .filter((alt) => alt !== '|')
   }
-  expect(await alts('section-overdue')).toEqual(['1', '16d late', '○ To do'])
+  // A task to do carries no state badge; the other states do.
+  expect(await alts('section-overdue')).toEqual(['1', '16d late'])
   expect(await alts('section-doing')).toEqual(['2', 'High', '● In progress', '● In progress'])
   expect(await pane.find({ key: 'tab-projects' })).toMatchObject({ props: { variant: 'secondary', dimColor: true } })
   await pane.press({ key: 'task-' + OVERDUE.rel })
@@ -402,6 +410,7 @@ test('a blocked task is blocked whatever its status; due options end each span',
   expect(statusOptions().map((o) => o.value)).toEqual(['todo', 'doing', 'waiting', 'done', 'dropped'])
   /** 2026-11-05 is a Thursday. */
   expect(dueDate('today', '2026-11-05')).toBe('2026-11-05')
+  expect(dueDate('tomorrow', '2026-11-30')).toBe('2026-12-01')
   expect(dueDate('week', '2026-11-05')).toBe('2026-11-08')
   expect(dueDate('week', '2026-11-08')).toBe('2026-11-08')
   expect(dueDate('month', '2026-02-10')).toBe('2026-02-28')
@@ -409,12 +418,13 @@ test('a blocked task is blocked whatever its status; due options end each span',
   expect(dueOptions(task('T1', { due: '2026-11-17' }), '2026-11-05').map((o) => o.label)).toEqual([
     '17 Nov',
     'Today (5 Nov)',
+    'Tomorrow (6 Nov)',
     'This week (8 Nov)',
     'This month (30 Nov)',
     'This year (31 Dec)',
     'No date',
   ])
-  expect(dueOptions(task('T1'), '2026-11-05').map((o) => o.value)).toEqual(['keep', 'today', 'week', 'month', 'year'])
+  expect(dueOptions(task('T1'), '2026-11-05').map((o) => o.value)).toEqual(['keep', 'today', 'tomorrow', 'week', 'month', 'year'])
   expect(byPriority([task('T2', { priority: 'low' }), task('T10', { priority: 'high' }), task('T3', { priority: 'high', due: '2026-11-01' })]).map((t) => t.id)).toEqual(['T3', 'T10', 'T2'])
 })
 
@@ -599,4 +609,130 @@ test('dates and Obsidian links', () => {
   expect(addDays('2026-12-31', 1)).toBe('2027-01-01')
   expect(addDays('2026-11-05', 7)).toBe('2026-11-12')
   expect(obsidianUrl('/Users/a/My Synapsidian', 'Tasks/T1 A & B.md')).toBe('obsidian://open?vault=My%20Synapsidian&file=Tasks%2FT1%20A%20%26%20B')
+})
+
+test('Decide in the band offers the overdue task its choices, and one press makes it', async ($, on) => {
+  const world = stubWorld(on)
+  await start($)
+  const band = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  expect(await band.find({ key: 'dock-decide-row' })).toBeUndefined()
+  await band.press({ key: 'dock-decide' })
+  expect(JSON.stringify(await band.find({ key: 'dock-decide-row' }))).toContain('is 16 days late')
+  expect(await band.find({ key: 'decide-done' })).toMatchObject({ props: { label: 'Done', variant: 'primary' } })
+  await band.press({ key: 'decide-tomorrow' })
+  const before = world.runs.findIndex((argv) => isSynapsidian(argv, 'note'))
+  expect(scriptArgs(world.runs[before])).toEqual(['set', '--file', OVERDUE.rel, '--field', 'due=2026-11-06'])
+  expect(scriptArgs(world.runs[before + 1])).toEqual(['--skill', 'task', '--message', 'move T33 to 2026-11-06 (dock)', OVERDUE.rel])
+  const terminal = await $.ui.mount({ ...BAND, surface: 'terminal' })
+  expect(await terminal.find({ key: 'decide-drop' })).toMatchObject({ props: { hotkey: 'x', plain: true } })
+})
+
+test('the band names the task in progress, and a press opens it in the pane', async ($, on) => {
+  const world = stubWorld(on)
+  await start($)
+  const band = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  expect(await band.find({ key: 'dock-now' })).toMatchObject({ props: { label: 'Do the thing +1', plain: true } })
+  await band.press({ key: 'dock-now' })
+  expect(world.opened).toEqual(['synapsidian-dock'])
+  const pane = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  expect(await pane.find({ key: 'card-' + DOING[1].rel })).toBeDefined()
+})
+
+test('✕ folds the band to a line whose Show brings it back', async ($, on) => {
+  stubWorld(on)
+  await start($)
+  const band = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  await band.press({ key: 'dock-hide' })
+  expect(await band.find({ key: 'dock-row' })).toBeUndefined()
+  expect(await band.find({ key: 'dock-folded' })).toBeDefined()
+  await band.press({ key: 'dock-show' })
+  expect(await band.find({ key: 'dock-row' })).toBeDefined()
+})
+
+test('a typed task reads its due date, priority and project from tokens', () => {
+  const today = '2026-11-05' // a Thursday
+  expect(parseNewTask('Buy paint due:fri !high #Web-App', today, ['web-app'])).toEqual({ title: 'Buy paint', due: '2026-11-06', priority: 'high', project: 'web-app' })
+  expect(parseNewTask('Call Alex due:thursday', today, [])).toMatchObject({ title: 'Call Alex', due: '2026-11-05' })
+  expect(parseNewTask('Pay rent due:month', today, []).due).toBe('2026-11-30')
+  expect(parseNewTask('Pay rent due:2026-12-01', today, []).due).toBe('2026-12-01')
+  // Tokens it can't read stay in the title, and a project the brief doesn't list is no project.
+  expect(parseNewTask('Read #later due:soon', today, ['web-app'])).toEqual({ title: 'Read #later due:soon', due: null, priority: null, project: null })
+  const t = parseNewTask('Buy paint due:tomorrow !low #web-app', today, ['web-app'])
+  expect(newTaskFields(t)).toEqual(['summary=Buy paint', 'priority=low', 'due=2026-11-06', 'project=web-app', 'source=manual'])
+  expect(newTaskPreview(t, today)).toBe('Adds “Buy paint” · due 6 Nov · low · web-app')
+  expect(newTaskPreview(parseNewTask('!high', today, []), today)).toBe('Type the title first')
+})
+
+test('the new-task field adds a task with note new, commits it and empties the field', async ($, on) => {
+  const world = stubWorld(on, { set: { ok: true, rel: 'Tasks/T70 Buy paint.md', id: 'T70', created: true } })
+  await start($)
+  const pane = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  await pane.input({ key: 'new-task-0', text: 'Buy paint due:fri !high', kind: 'change' })
+  expect(JSON.stringify(await pane.find({ key: 'new-task' }))).toContain('Adds “Buy paint” · due 6 Nov · high')
+  await pane.input({ key: 'new-task-0', text: 'Buy paint due:fri !high', kind: 'submit' })
+  const at = world.runs.findIndex((argv) => isSynapsidian(argv, 'note'))
+  expect(scriptArgs(world.runs[at])).toEqual([
+    'new', '--type', 'task', '--title', 'Buy paint',
+    '--field', 'summary=Buy paint', '--field', 'priority=high', '--field', 'due=2026-11-06', '--field', 'source=manual',
+  ])
+  expect(scriptArgs(world.runs[at + 1])).toEqual(['--skill', 'task', '--message', 'add T70 Buy paint (dock)', 'Tasks/T70 Buy paint.md'])
+  expect(world.toasts).toEqual(['add T70 Buy paint'])
+  expect(await pane.find({ key: 'new-task-1' })).toMatchObject({ props: { value: '' } })
+})
+
+test('Undo sets the last change back as one more commit', async ($, on) => {
+  const world = stubWorld(on)
+  await start($)
+  const pane = await $.ui.mount({ ...PANE, surface: 'terminal' })
+  expect(await pane.find({ key: 'undo' })).toBeUndefined()
+  await pane.press({ key: 'task-' + OVERDUE.rel })
+  await pane.press({ key: 'act-done' })
+  expect(await pane.find({ key: 'undo' })).toMatchObject({ props: { hotkey: 'u' } })
+  const before = world.runs.length
+  await pane.press({ key: 'undo' })
+  const [set, commit] = world.runs.slice(before)
+  expect(scriptArgs(set)).toEqual(['set', '--file', OVERDUE.rel, '--field', 'status=todo', '--field', 'done_on='])
+  expect(scriptArgs(commit)).toEqual(['--skill', 'task', '--message', 'undo: close T33 (dock)', OVERDUE.rel])
+  expect(await pane.find({ key: 'undo' })).toBeUndefined()
+  expect(undoFields({ due: 'week' }, OVERDUE)).toEqual(['due=2026-10-20'])
+  expect(undoFields({ due: 'today' }, task('T1'))).toEqual(['due='])
+  expect(undoFields({ status: 'doing' }, task('T1', { status: 'waiting' }))).toEqual(['status=waiting'])
+})
+
+test('Tomorrow in the details moves the due date one day on', async ($, on) => {
+  const world = stubWorld(on)
+  await start($)
+  const pane = await $.ui.mount({ ...PANE, surface: 'terminal' })
+  await pane.press({ key: 'task-' + OVERDUE.rel })
+  expect(await pane.find({ key: 'act-tomorrow' })).toMatchObject({ props: { hotkey: 'm' } })
+  await pane.press({ key: 'act-tomorrow' })
+  expect(scriptArgs(world.runs.find((argv) => isSynapsidian(argv, 'note')) ?? [])).toEqual(['set', '--file', OVERDUE.rel, '--field', 'due=2026-11-06'])
+})
+
+test('in the terminal the row the focus is on gets its status moves on the last line', async ($, on) => {
+  const world = stubWorld(on)
+  on('ui.focus', () => ({ value: undefined }))
+  await start($)
+  const pane = await $.ui.mount({ ...PANE, surface: 'terminal' })
+  expect(await pane.find({ key: 'row-moves' })).toBeUndefined()
+  // As the engine raises it when the person moves the pane's focus ring onto a row.
+  await $.ui.focus({ component: 'Pane', requestId: 'synapsidian-dock', element: 'task-' + DOING[0].rel, key: 'task-' + DOING[0].rel })
+  expect(await pane.find({ key: 'row-act-done' })).toMatchObject({ props: { hotkey: 'd', label: 'Done' } })
+  await pane.press({ key: 'row-act-done' })
+  expect(scriptArgs(world.runs.find((argv) => isSynapsidian(argv, 'note')) ?? [])).toEqual(['set', '--file', DOING[0].rel, '--field', 'status=done'])
+})
+
+test('empty tabs say what they will hold; project headings count states', async ($, on) => {
+  stubWorld(on)
+  await start($)
+  const pane = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  await pane.press({ key: 'tab-writes' })
+  expect(JSON.stringify(await pane.find({ key: 'empty-writes' }))).toContain('No vault changes in this session yet.')
+  expect(isPlainTodo(OVERDUE)).toBe(true)
+  expect(isPlainTodo(DOING[0])).toBe(false)
+  expect(isPlainTodo(task('T1', { blocked_by: ['T5'] }))).toBe(false)
+  expect(stateCounts([...DOING, task('T1', { status: 'waiting' }), OVERDUE])).toEqual([
+    { label: '2', tone: 'ok', mark: '●' },
+    { label: '1', tone: 'paused', mark: '◑' },
+  ])
 })
