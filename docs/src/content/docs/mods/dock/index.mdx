@@ -33,11 +33,27 @@ Then start a new session. There is nothing to set up: the vault is the one the c
 
 ## The band
 
-It shows from the start of a session (with `show_dock_band` off, once you run `/synapsidian`); the close button hides it for the session and `/synapsidian` shows it again, even while Claude works. It reads: the synapsidian mark (`✻` in the terminal), the overdue task (or how many) in the theme's alert colour, how many are due today, what is in progress, and the Inbox count. It refreshes every 5 minutes and after Claude writes in the vault. **Tasks**, or `/synapsidian tasks`, opens the pane.
+It shows from the start of a session (with `show_dock_band` off, once you run `/synapsidian`). It reads: the synapsidian mark (`✻` in the terminal), the overdue task (or how many) in the theme's alert colour, how many are due today, the title of the task in progress (`+1` for each other one), and the Inbox count. It refreshes every 5 minutes and after Claude writes in the vault. **Tasks**, or `/synapsidian tasks`, opens the pane.
+
+- **Decide** (in the terminal, a press on the overdue task) opens a second row for the most urgent overdue task: **Done** (`d`), **Tomorrow** (`m`), **This week** (`e`), **Drop** (`x`) and **Open** (`o`), which shows it in the pane. With several overdue, the next one follows.
+- A press on the task in progress opens it in the pane.
+- The close button folds the band to one line, *Synapsidian hidden*, whose **Show** brings it back, as `/synapsidian` does.
 
 ## The pane
 
-It opens on the date, today's meetings and the Inbox count, with refresh and the lists' age on the right. Three tabs, each with its count:
+It opens on the date, today's meetings and the Inbox count, with refresh and the lists' age on the right. Under them a field adds a task: type its title, then Enter. Tokens in it set the rest, and the line under the field says what Enter will add:
+
+| Token | Sets |
+| --- | --- |
+| `due:today`, `due:tomorrow`, `due:week`, `due:month`, `due:year` | the due date, as the Due picker does |
+| `due:fri`, `due:friday` | the next such weekday, today included |
+| `due:2026-12-01` | that date |
+| `!high`, `!medium`, `!low` | the priority |
+| `#web-app` | the project, when the brief lists one by that name (`-` for a space) |
+
+A token it can't read stays in the title. The task is made with `synapsidian note new --type task` (the title is its summary too, to change later) and committed as `add T70 … (dock)`.
+
+Three tabs, each with its count:
 
 | Tab | Key | Shows |
 | --- | --- | --- |
@@ -45,7 +61,9 @@ It opens on the date, today's meetings and the Inbox count, with refresh and the
 | Projects | `2` | open tasks by project, when an add-on gives tasks a `project` |
 | Writes | `3` | vault notes changed in this session |
 
-`r` refreshes and Esc closes. Rows go by priority, then due date.
+`r` refreshes and Esc closes. Rows go by priority, then due date. An empty tab says what it will hold: an empty Today points to the open tasks under Projects. A project's heading counts its open tasks, then those in progress, waiting and blocked.
+
+The pane's last line names the dock's last change with **Undo** (`u`), which sets the old value back with `synapsidian note set` as one more commit. Undo after Done also clears `done_on`; a recurring task's next occurrence stays, and the line says so. An added task has no Undo: drop it instead.
 
 In the terminal, a row reads its state mark, its id, its title, and on the right when it is due (`9d late`, `today`, `tomorrow`, a weekday, a date), or `high` for an undated high-priority task:
 
@@ -56,7 +74,7 @@ In the terminal, a row reads its state mark, its id, its title, and on the right
 | `◑` | waiting |
 | `⊘` | blocked, while a task it waits on is open |
 
-On the desktop the same facts are badges, and hovering a row shows its two likeliest status moves.
+On the desktop the same facts are badges, and hovering a row shows its two likeliest status moves. A task to do carries no state badge, since to do is where every task starts. In the terminal, the row the focus ring is on gets the same moves on the pane's last line, with their keys (and `m` for Tomorrow), so a key changes it without opening it.
 
 ## A task's details
 
@@ -65,7 +83,8 @@ A press on a row opens its details: the summary, state, due date, priority, proj
 | Action | Terminal key |
 | --- | --- |
 | the two likeliest status moves: Start, Done, Waiting, back to To-do | `s`, `d`, `w`, `t` |
-| **Status** picker, Drop included, and **Due** picker: today, end of this week, month or year, or no date | |
+| **Tomorrow**: due one day on | `m` |
+| **Status** picker, Drop included, and **Due** picker: today, tomorrow, end of this week, month or year, or no date | |
 | **Ask Claude**: a draft question in the prompt box, sent with Enter | `a` |
 | **Hand to Claude**: a draft hand-over in the prompt box | `c` |
 | **Open in Obsidian** | `o` |
@@ -81,7 +100,8 @@ Only through the `synapsidian` command:
 | Call | For |
 | --- | --- |
 | `synapsidian brief --json` | the lists |
-| `synapsidian note set` | a change to a task |
+| `synapsidian note set` | a change to a task, and its Undo |
+| `synapsidian note new --type task` | a task added in the pane |
 | `synapsidian commit --skill task` | one commit per change, its message ending in `(dock)` |
 
 So the vault path, schema checks, `done_on`, folder moves and the next occurrence of a recurring task are the core's own, and every change is a commit you can revert.

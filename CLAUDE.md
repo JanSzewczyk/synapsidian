@@ -23,10 +23,11 @@ One local marketplace (`.claude-plugin/marketplace.json`, `synapsidian`) with fo
     `synapsidianlib`. `decision-number`, `map`, `flow` and `progress` read `synapsidian query` JSON on
     stdin; `scan`, `repo` and `architect` read the repository and the add-on's state folder.
   - It only ever reads code repositories.
-- `plugins/synapsidian-dock/`: the dock add-on (D156), a Claude Code mod
-  (`hooks/register.ts`): a band above the prompt (shown at session start, ✕ hides it, `/synapsidian` shows it again) with a Tasks
-  button to a task pane. No skills, no
-  schema extension. It meets the core only through `synapsidian brief --json`, `synapsidian note set` and
+- `plugins/synapsidian-dock/`: the dock add-on (D156, D163), a Claude Code mod
+  (`hooks/register.ts`): a band above the prompt (shown at session start, with a decide row for an overdue
+  task; ✕ folds it to a line whose Show, like `/synapsidian`, brings it back) with a Tasks button to a task
+  pane that also adds tasks and undoes the last change. No skills, no schema extension. It meets the core
+  only through `synapsidian brief --json`, `synapsidian note set`, `synapsidian note new` and
   `synapsidian commit` (on PATH, or the installed synapsidian's `bin/synapsidian` where the desktop app leaves it
   off), and writes nothing without a key press.
 
