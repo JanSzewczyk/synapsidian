@@ -9,6 +9,22 @@ The sections before synapsidian-dock 0.6.0 were reconstructed from git history o
 commits that changed each plugin's version; some versions in between had no release commit of their
 own and are folded into the next one.
 
+## [0.9.0 synapsidian-dock] — 2026-11-29
+
+### Added
+
+- A decide row in the band for the most urgent overdue task: Done, Tomorrow, This week, Drop or Open, each on one key.
+- A “● Now” chip in the band for the task in progress.
+- ✕ folds the band to one line; Show (or `/synapsidian`) brings it back.
+- Quick add in the Tasks pane: one line with the title, a due date (`tomorrow`, a weekday, an ISO date), `!priority` and `#project`, with a preview before it is written.
+- Undo in the pane footer (`u`) writes back the last change as one more commit.
+- Tomorrow in a task's details moves its due date one day on.
+- In the terminal, the focused row's status moves sit on the pane's last line.
+
+### Changed
+
+- Project headings in the pane count tasks by state, and empty tabs say what they will hold.
+
 ## [0.8.0 synapsidian-dock] — 2026-11-26
 
 ### Changed
