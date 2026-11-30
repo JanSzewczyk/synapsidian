@@ -1,6 +1,6 @@
 # synapsidian-projects
 
-The projects add-on for the `synapsidian` plugin. Any number of projects in the vault, each a hub note with its own kanban board of tasks, and the project's milestones, tasks, decisions, specs, changes, bug investigations, postmortems, architecture notes, research, workflows, notes, thinking and mind maps filed under its own folder. Code repositories are only ever read.
+The projects add-on for the `synapsidian` plugin. Any number of projects in the vault, each a hub note with its own kanban board of tasks, and the project's milestones, tasks, decisions, specs, changes, bug investigations, postmortems, architecture notes, research, workflows, notes, thinking and mind maps filed under its own folder. Code repositories are only ever read. The morning brief gets each project's GitHub repository: pull requests, issues, CI, releases, alerts, discussions and milestones, read only through `gh`.
 
 ## Requirements
 
@@ -9,6 +9,7 @@ The projects add-on for the `synapsidian` plugin. Any number of projects in the 
 - Two more Obsidian community plugins, which `/synapsidian-projects:setup` installs or reports:
   - **Folder notes**: a click on a project's folder opens its hub
   - **Excalidraw Extras**: turns Mermaid (a roadmap or a flow) into an editable Excalidraw drawing
+- [`gh`](https://cli.github.com), signed in, for the GitHub part of the morning brief and `project status` (optional: without it the brief says so and goes on)
 
 ## Install
 
@@ -35,6 +36,8 @@ Setup installs the schema extension into the vault (`.synapsidian/extensions/syn
 | **incident** | `/synapsidian-projects:incident`: write a blameless postmortem: summary, timeline, impact, root cause, what went well, action items filed as tasks; draft until you make it final |
 
 Tasks in a project are `/synapsidian:task` with the project; the weekly `/synapsidian:review` adds a line per active project.
+
+`/synapsidian:morning` runs `synapsidian-projects hook morning`: `synapsidian-projects repo-brief` reads the GitHub repository of every project that isn't done or dropped (the hub's `repo`; archived repositories skipped) and the brief gets a **Projects** section, failing CI, critical alerts, escalated PRs and unanswered mentions under Needs attention, merged PRs under Done, and issues assigned to you filed as tasks (`source: github`). Pull requests are never filed. `github` in the core's `morning_skip` turns it off.
 
 ## Where notes go
 

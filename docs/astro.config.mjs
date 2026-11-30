@@ -81,7 +81,7 @@ export default defineConfig({
         { label: "CLI", collapsed: true, items: [{ autogenerate: { directory: "cli" } }] },
         {
           label: "Configuration",
-          items: ["configuration/options", "configuration/about", "configuration/obsidian-plugins", "configuration/scheduled-runs"],
+          items: ["configuration/options", "configuration/morning-sources", "configuration/about", "configuration/obsidian-plugins", "configuration/scheduled-runs"],
         },
         {
           label: "Extensions",

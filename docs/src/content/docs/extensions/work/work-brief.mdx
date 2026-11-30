@@ -8,21 +8,21 @@ import { Aside } from '@astrojs/starlight/components';
 The work side of the morning brief. The core's morning run calls it with `morning`; you can also ask for it alone ("what PRs need me?", "my open tickets").
 
 ```text
-/synapsidian-work:work-brief [morning] [core-mail]
+/synapsidian-work:work-brief [morning] [core-mail] [projects-github] [skip-jira] [skip-slack]
 ```
 
 ## What it reads
 
 | Source | How |
 | --- | --- |
-| Pull requests | `synapsidian-work prs` over every repository in `github_repos`: waiting on you, ready to merge, stuck with the reason, in review, drafts, to escalate, and your PRs merged since the done window |
+| Pull requests | skipped with `projects-github`; otherwise `synapsidian-work prs` over every repository in `github_repos`: waiting on you, ready to merge, stuck with the reason, in review, drafts, to escalate, and your PRs merged since the done window |
 | Jira | your open tickets in `jira_projects`, through the Atlassian connector |
 | Email | threads from the last two days that ask you for something you have not answered; skipped with `core-mail` |
 | Slack | mentions and DMs from the last two days that end in a question or ask you have not answered or reacted to |
 
 A source that is not configured or not available is skipped silently. Everything is read-only.
 
-When the core's [`morning_sources`](/synapsidian/configuration/options/#morning_sources) lists `mail`, the core reads mail and the morning run calls this skill with `morning core-mail`, so email is read once. With `mail` off, it reads email as before.
+The morning run hands over what another reader covers, so each source is read once. When the core reads mail (a mail connector in the session, `mail` not in [`morning_skip`](/synapsidian/configuration/options/#morning_skip)), it calls this skill with `core-mail`. When [synapsidian-projects](/synapsidian/extensions/projects/#github-in-the-morning-brief) reads the projects' GitHub repositories, it adds `projects-github` and the pull requests come from there (D168). `jira` or `slack` in `morning_skip` adds `skip-jira` or `skip-slack`.
 
 ## What it files
 
