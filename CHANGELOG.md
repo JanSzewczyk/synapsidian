@@ -9,6 +9,14 @@ The sections before synapsidian-dock 0.6.0 were reconstructed from git history o
 commits that changed each plugin's version; some versions in between had no release commit of their
 own and are folded into the next one.
 
+## [0.36.1 synapsidian] — 2026-11-30
+
+### Fixed
+
+- `sessions digest` reads each session's subagent transcripts: their edited files and notable commands count as the session's work, and a `subagents:` line names each one (D166).
+- Temp, scratchpad, plan and auto-memory files are no longer listed as work and no longer make a session count as having work.
+- The digest heading uses the title you gave a session (`custom-title`), then Claude Code's own, then the app's agent name, instead of falling back to the session id.
+
 ## [0.36.0 synapsidian] — 2026-11-30
 
 ### Added
