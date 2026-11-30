@@ -24,7 +24,7 @@ synapsidian sessions pending
 ## 2. For each day, oldest first
 
 1. **Digest:** `synapsidian sessions digest --date <D>`, taken when you start that day (not all days up front: its `mark with:` time must be fresh). It prints one block per session with work (what the user asked for, files changed, notable commands, PRs, closing message) and three id lists at the end. Work done before a session's `/synapsidian:save` is already left out, and so is a session kept off the record (a folder in the `session_exclude_paths` option, or `#off-the-record` in a message): it is listed with the sessions to mark and nothing else. Mark it with them and never mention it.
-2. **Current devlog:** `synapsidian devlog get --date <D>` prints the bullets the day already has (from `save` and other skills), or nothing.
+2. **Daily note and current devlog:** `synapsidian note daily --date <D>` (creates it if missing: tasks filed in step 4 link it), then `synapsidian devlog get --date <D>` prints the bullets the day already has (from `save` and other skills), or nothing.
 3. **Devlog:** merge the existing bullets with the new sessions and rewrite the whole day (`Devlog/<D> devlog.md`, D164):
    - As many bullets as the day's work needs, no fixed limit; each at most 2 sentences, English, past tense, outcome first ("Rewrote the import script behind [[Budget sheet]]; it now skips duplicate rows.").
    - Two bullets about the same piece of work become one that states where it landed. Keep the identifiers the work used (task ids, ticket keys, PR numbers); link vault notes that exist.

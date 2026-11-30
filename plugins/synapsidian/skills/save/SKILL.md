@@ -28,7 +28,7 @@ For every item, search before creating (`synapsidian find "<name or topic>"`, at
 
 - **Existing note found:** Edit it in place, in the right section. Update stale statements instead of appending contradictions; when a fact changes, keep the old one with its date in `## History` or `## Log` if it matters.
 - **No note:** `synapsidian note new ...` with a specific `summary`, then fill the body.
-- **Tasks:** `--field source=save --field source_link="<today's daily note date>"`; skip tasks completed during the conversation.
+- **Tasks:** `--field source=save --field source_link="<today's daily note date>"`, after `synapsidian note daily` (creates today's note if needed, so the link resolves); skip tasks completed during the conversation.
 - **Links:** connect what belongs together (decision ↔ project, task ↔ project, person ↔ meeting). Link only to notes that exist. For each new `note`, `howto`, `decision` or `idea`, `synapsidian find --related "<its title>"` shows the notes most like it; link it from the best unlinked one (`linked: false`) where it fits the text, so it doesn't start as an orphan.
 
 In inbox mode, once an item is filed, archive the capture so nothing is deleted: `synapsidian note archive --file "<Inbox/...>"`, and include both the old and the new path in the commit.
