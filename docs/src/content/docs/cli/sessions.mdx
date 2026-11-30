@@ -23,6 +23,14 @@ It summarises nothing. It pulls the raw traces out of session transcripts (what 
 | `memory` | Claude Code's auto-memory files changed since they were last marked (D136) |
 | `memory-mark` | records those versions as read |
 
+## What a digest holds
+
+Each session with work gets one block, headed by its title: the last name you gave it (`custom-title`), else Claude Code's own (`ai-title`), else the desktop app's agent name, else the start of its id.
+
+- **Subagents:** the files and notable commands of the session's subagents (`<session>/subagents/agent-*.jsonl`), inside the same day or window, are added to the session's lists, and a `subagents:` line names each one by type and description. Their prompts and replies are left out; the folder, branch and privacy are the session's.
+- **Scratch files** are never listed and never make a session count as work: the system temp folder, `/tmp`, any `scratchpad` folder, Claude Code's plan files (`~/.claude/plans`) and its auto memory (read with `memory`).
+- **Missing transcripts:** a queued session whose transcript is gone (deleted in the desktop app, or removed with its worktree) is listed under `transcript missing` to be marked; its work can't be read.
+
 ## Pending
 
 A (session, day) is pending when the session was queued for that day and never marked, or when its transcript has records on that day after the last mark. Transcripts are found through the queue the `SessionEnd` hook writes and by scanning recent ones. So a session that stays open for days, as the desktop app's do, is logged on every day it was used, not only when it ends.
