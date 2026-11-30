@@ -181,11 +181,12 @@ def test_orphans_come_with_link_proposals_and_nothing_is_linked(run, vault):
     assert {p: p.read_text() for p in vault.rglob("*.md")} == before  # proposals only
 
 
-def test_a_link_from_a_daily_review_or_capture_note_does_not_make_a_note_reachable(run, vault):
+def test_a_link_from_a_daily_devlog_review_or_capture_note_does_not_make_a_note_reachable(run, vault):
     head = "---\ntype: {type}\ncreated: 2026-10-01\nsummary: s\n---\n"
-    for title in ("Logged", "Reviewed", "Captured", "Linked"):
+    for title in ("Logged", "Devlogged", "Reviewed", "Captured", "Linked"):
         note(vault, f"Notes/{title}.md", head.format(type="note") + "Body\n")
     note(vault, "Daily/2026-10-02.md", head.format(type="daily") + "Wrote [[Logged]] and [[Missing]].\n")
+    note(vault, "Devlog/2026-10-02 devlog.md", head.format(type="devlog") + "- Wrote [[Devlogged]].\n")
     note(vault, "Reviews/2026-W40.md", head.format(type="review") + "See [[Reviewed]].\n")
     note(vault, "Inbox/2026-10-02 0900 thought.md", head.format(type="capture") + "About [[Captured]].\n")
     note(vault, "Tasks/T1 Do it.md", head.format(type="task") + "For [[Linked]].\n")
@@ -194,6 +195,7 @@ def test_a_link_from_a_daily_review_or_capture_note_does_not_make_a_note_reachab
 
     assert {o["rel"] for o in out["issues"]["orphans"]} == {
         "Notes/Logged.md",
+        "Notes/Devlogged.md",
         "Notes/Reviewed.md",
         "Notes/Captured.md",
     }

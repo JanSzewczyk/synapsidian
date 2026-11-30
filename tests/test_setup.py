@@ -410,8 +410,11 @@ def test_daily_template_matches_the_daily_schema(run, tmp_path):
     run("setup", "apply", "--vault", str(vault), "--name", "N", "--email", "e@x")
     template = (vault / "Templates" / "Daily.md").read_text()
     assert template.startswith("---\ntype: daily\n")
-    for block in ("brief", "agenda", "devlog", "overnight"):
+    for block in ("brief", "agenda", "overnight"):
         assert f"<!-- @generated:{block} -->" in template
+    # The day's devlog is its own note, embedded under `## Devlog` by `synapsidian devlog` (D164).
+    assert "## Devlog\n" in template and "@generated:devlog" not in template
+    assert (vault / "Devlog").is_dir()
 
 
 def test_property_types_are_consistent_across_note_types(fixture_vault):

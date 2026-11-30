@@ -22,6 +22,7 @@ synapsidian <command> --help
 | Command | Does |
 | --- | --- |
 | [`note`](/synapsidian/cli/note/) | create notes, set fields, the daily note, archive, fill sections |
+| [`devlog`](/synapsidian/cli/devlog/) | read and write the day's devlog note |
 | [`find`](/synapsidian/cli/find/) | ranked keyword search, and notes related to a note |
 | [`block`](/synapsidian/cli/block/) | read or replace a generated block |
 | [`commit`](/synapsidian/cli/commit/) | one commit for a skill run |
@@ -49,7 +50,7 @@ Every command takes `--vault <path>`. Without it the vault is, in this order:
 
 ## Output and exit codes
 
-Commands print JSON, except where a command prints text on purpose (`block get`, `brief --plain`, `ref`). Errors come back as `{"ok": false, "error": "…"}` with a non-zero exit code.
+Commands print JSON, except where a command prints text on purpose (`block get`, `devlog get`, `brief --plain`, `ref`). Errors come back as `{"ok": false, "error": "…"}` with a non-zero exit code.
 
 | Exit code | Usually means |
 | --- | --- |

@@ -24,7 +24,7 @@ The window runs from `start_local` (the previous stand-up) to now. Use that time
 
 ## 2. Gather (skip a source silently if it's unavailable)
 
-- **Vault devlogs:** the `devlog` block of each daily note from the start date to today (`synapsidian block get --file "Daily/<date>.md" --name devlog`). Work already logged.
+- **Vault devlogs:** each day from the start date to today (`synapsidian devlog get --since <start date>`). Work already logged.
 - **Today's sessions not logged yet:** `synapsidian sessions digest --since "<start_local>" --scan`. Includes sessions still open.
 - **Jira** (Atlassian connector, read only), searchJiraIssuesUsingJql with all projects in one query each:
   - `project in (<Jira projects>) AND assignee = currentUser() AND updated >= "<start_local>" ORDER BY updated ASC`

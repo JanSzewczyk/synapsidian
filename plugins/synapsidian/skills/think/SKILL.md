@@ -30,4 +30,4 @@ Request: $ARGUMENTS
    - Subagents only read and return findings; you write every note.
    - Thinking notes: `synapsidian note new --type thinking --title "<subject>" --field kind=<mode> --field summary="<the result in one sentence>" [--field about="<note>,<note>"]`, then fill the template's sections. The title is the subject, not the mode (the file name already says it).
    - Write in English; answer the user in their language, result first.
-4. **Finish**: one devlog bullet in today's daily note (`synapsidian note daily`, `synapsidian block get` / `set` on `devlog`): `Thought through [[<thinking note>]]` (or what `graduate` created). Then one commit: `synapsidian commit --skill think --message "<mode>: <subject>" <every file touched>`. If it reports `broken_links`, fix them as the conventions say.
+4. **Finish**: one devlog bullet with `synapsidian devlog add` (stdin): `- Thought through [[<thinking note>]]` (or what `graduate` created). Then one commit: `synapsidian commit --skill think --message "<mode>: <subject>" <every file touched>`. If it reports `broken_links`, fix them as the conventions say.

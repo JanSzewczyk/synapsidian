@@ -41,7 +41,7 @@ ONE_ON_ONE = re.compile(r"(?<![\w.])(?:1\s*[-:]\s*1|one[\s-]+on[\s-]+one)(?![\w.
 UNSEARCHED_PROPERTIES = frozenset(
     {"type", "created", "summary", "tags", "aliases", "content_hash", "scanned_commit", "event_id", "url", "source_url"}
 )
-TYPE_WEIGHTS = {"capture": 0.8, "daily": 0.6}
+TYPE_WEIGHTS = {"capture": 0.8, "daily": 0.6, "devlog": 0.6}
 DONE_STATUSES = {"done", "dropped", "superseded", "graduated"}
 K1, B = 1.2, 0.75
 
@@ -157,7 +157,7 @@ def search(docs: list[Doc], query: str, limit: int, type_filter: str | None) -> 
 
 
 RELATED_BODY_TERMS = 12  # the body's most distinctive words that join the title, summary and tags
-NOT_RELATED_TYPES = {"daily", "review", "capture"}  # logs: sharing words with them says nothing
+NOT_RELATED_TYPES = {"daily", "devlog", "review", "capture"}  # logs: sharing words with them says nothing
 
 
 def related(docs: list[Doc], target: Doc, limit: int) -> list[dict[str, object]]:

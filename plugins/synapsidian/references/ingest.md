@@ -97,8 +97,8 @@ synapsidian note set --file "<Sources/... rel>" --field summary="<one sentence: 
 
 ## 6. Devlog, commit, report
 
-1. `synapsidian note daily`, then append one bullet to the `devlog` block (`synapsidian block get` / `synapsidian block set`): `Ingested [[<source>]]: updated [[A]], [[B]]; new [[C]]` (plus `; contradiction in [[D]]` when there is one).
-2. One commit for the run: the source note, every note created or changed, and the daily note:
+1. Add one devlog bullet with `synapsidian devlog add` (stdin): `- Ingested [[<source>]]: updated [[A]], [[B]]; new [[C]]` (plus `; contradiction in [[D]]` when there is one).
+2. One commit for the run: the source note, every note created or changed, and the `rels` the devlog command printed:
    ```bash
    synapsidian commit --skill ingest --message "<source title>: <n> updated, <m> new" "<rel>" ...
    ```

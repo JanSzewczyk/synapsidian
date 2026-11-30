@@ -126,6 +126,7 @@ HOST = obsidian_host(sys.platform, os.environ, Path.home())
 FOLDERS = [
     "Inbox",
     "Daily",
+    "Devlog",
     "Tasks",
     "People",
     "Meetings",

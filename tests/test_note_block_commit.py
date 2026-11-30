@@ -570,9 +570,9 @@ def test_block_set_and_note_set_refuse_a_credential(run, vault):
     """D158: every script that writes text into the vault screens it, not only `note new` and `fill`."""
     token = "sk-ant-" + "x" * 30
     daily = run("note", "daily", "--date", "2026-10-13", vault=vault)[1]["rel"]
-    code, bad = run("block", "set", "--file", daily, "--name", "devlog", stdin=f"- used {token}\n", vault=vault)
+    code, bad = run("block", "set", "--file", daily, "--name", "overnight", stdin=f"- used {token}\n", vault=vault)
     assert code == 2 and bad["problems"] and token not in (vault / daily).read_text()
-    assert run("block", "set", "--file", daily, "--name", "devlog", stdin="- fixed it\n", vault=vault)[0] == 0
+    assert run("block", "set", "--file", daily, "--name", "overnight", stdin="- fixed it\n", vault=vault)[0] == 0
 
     task = run("note", "new", "--type", "task", "--title", "One", "--field", "summary=s", vault=vault)[1]["rel"]
     code, bad = run("note", "set", "--file", task, "--field", f"summary=key {token}", vault=vault)

@@ -1,0 +1,47 @@
+---
+title: synapsidian devlog
+description: Read and write the day's devlog note, Devlog/<date> devlog.md.
+---
+
+```bash
+synapsidian devlog get [--date YYYY-MM-DD]
+synapsidian devlog get --since YYYY-MM-DD [--until YYYY-MM-DD]
+synapsidian devlog set [--date YYYY-MM-DD] < bullets.md
+synapsidian devlog add [--date YYYY-MM-DD] < bullet.md
+```
+
+Each day's devlog is its own note, `Devlog/<date> devlog.md`, holding one `devlog` [generated block](/synapsidian/concepts/generated-blocks/). Every skill that writes or reads the devlog goes through this command, so none of them names the file. `--date` defaults to today.
+
+The name carries ` devlog` because Obsidian resolves a link by file name: a bare `2026-11-30` would clash with the daily note of the same day.
+
+## add
+
+Appends the bullets on stdin to the day; a line without a leading `- ` gets one. A bullet the day already has is skipped. `save`, `ingest`, `research`, `think`, the Gemini meeting import and synapsidian-projects' `architect` add one bullet each.
+
+## set
+
+Replaces the day's bullets with stdin. The evening run uses it to merge the day's sessions with what is already there. Empty stdin on a day with no devlog note creates nothing.
+
+`set` and `add` create the devlog note, and the daily note when it is missing, and put `![[<date> devlog]]` under the daily note's `## Devlog` once, so the day shows its devlog. A daily note that already links the devlog gets no embed. Text that looks like a credential is refused.
+
+They print one JSON object:
+
+| Key | Means |
+| --- | --- |
+| `rel` | the devlog note |
+| `rels` | every file the call created or changed; commit them all |
+| `changed` | whether anything was written |
+| `bullets` | how many bullets the day has now |
+
+## get
+
+`--date` prints the day's bullets, or nothing when the day has no devlog note. `--since` (with `--until`, default today) prints `## <date>` and the bullets of each day in the range that has any. `recap`, `review`, `think` and synapsidian-work's `standup` read the devlog this way.
+
+The `devlog` block an older daily note holds is not read; those days have no devlog until it is moved to a devlog note.
+
+## Exit codes
+
+| Code | Means |
+| --- | --- |
+| `2` | refused: a credential, nothing to add, a bad date or range |
+| `5` | the devlog block is broken: its `<!-- @end -->` line is gone. Put the line back, then run it again |

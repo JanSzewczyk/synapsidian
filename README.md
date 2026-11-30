@@ -190,7 +190,7 @@ Skills run on request, as `/<plugin>:<skill>`, or on a schedule once `/synapsidi
 
 ## 📚 Vault Layout
 
-`Inbox/ Daily/ Tasks/ People/ Meetings/ Decisions/ Notes/ Howtos/ Ideas/ Goals/ Sources/ Research/ Reviews/ Thinking/ Bases/ Templates/ Attachments/ Archive/` plus `About.md`.
+`Inbox/ Daily/ Devlog/ Tasks/ People/ Meetings/ Decisions/ Notes/ Howtos/ Ideas/ Goals/ Sources/ Research/ Reviews/ Thinking/ Bases/ Templates/ Attachments/ Archive/` plus `About.md`.
 
 synapsidian-projects adds `Projects/<Project>/`, which holds the hub `<Project>.md` and the project's own `Tasks/`, `Decisions/`, `Specs/`, `Changes/`, `Debug/`, `Incidents/`, `Architecture/`, `Research/`, `Workflows/`, `Notes/`, `Thinking/` and `Maps/`.
 

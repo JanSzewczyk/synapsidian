@@ -35,7 +35,7 @@ Not kept: debugging back-and-forth, tool chatter, what the code, commit history 
 
 1. **Collect.** Lists the candidate items by kind, keeping to the focus if you gave one. If nothing is left, it says so and stops without a commit.
 2. **Place.** Searches before creating, in at least two phrasings. An existing note is edited in the right section, and a stale statement is updated rather than contradicted (the old one, dated, goes to `## History` or `## Log` when it matters). Related notes are linked, and each new note, how-to, decision or idea is linked from its best unlinked neighbour so it does not start as an orphan.
-3. **Devlog.** Adds one bullet for the session to today's `devlog` block, for example "Fixed rounding in [[Report export]] (ABC-123)".
+3. **Devlog.** Adds one bullet for the session to today's devlog with `synapsidian devlog add`, for example "Fixed rounding in [[Report export]] (ABC-123)".
 4. **Commit.** One commit for every touched file. It also records the session as saved, so the evening run does not extract it a second time.
 5. **Report.** One line per note, created or updated, and what it left out and why.
 
@@ -55,6 +55,6 @@ A filed capture is moved to `Archive/` with `synapsidian note archive`, not dele
 synapsidian find "<name or topic>" [--type person | project]
 synapsidian find --related "<new note title>"
 synapsidian note new | daily | archive
-synapsidian block get | set --name devlog
+synapsidian devlog add
 synapsidian commit --skill save --record-session "${CLAUDE_SESSION_ID}" --message "<main items>" ...
 ```

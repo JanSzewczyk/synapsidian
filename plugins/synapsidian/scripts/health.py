@@ -16,7 +16,7 @@ tasks stuck in doing or waiting, stale Inbox captures, likely duplicates, creden
 notes, Templater commands left in a note or a source (`templater_leftovers`, D110), generated
 blocks that lost their `@end` line (`broken_blocks`) and notes a fix skipped because they
 aren't UTF-8 (`not_utf8`). A note with frontmatter but no `type` gets no fix. An orphan is a
-note that no note other than a daily, review or capture note links to (D117); it comes
+note that no note other than a daily, devlog, review or capture note links to (D117, D164); it comes
 with proposals for where a link could go: `mentioned_in` (notes that name it in plain
 text) and `related` (notes sharing a rare tag or project); nothing is linked for you.
 Archive/ and Sources/ are never touched. Prints JSON; the caller commits the files listed under `fixed`.
@@ -44,7 +44,7 @@ ORPHAN_TYPES = {"note", "howto", "decision", "idea", "goal", "project", "person"
 GENERATED = blocks.ANY_BLOCK
 # Logs and transient notes: a link from one of them doesn't make a note reachable (D117), so
 # it neither keeps a note off the orphan list nor is proposed as the place to link one from.
-NO_LINK_SOURCES = {"daily", "review", "capture"}
+NO_LINK_SOURCES = {"daily", "devlog", "review", "capture"}
 MENTION_MIN_CHARS = 4  # a shorter title matches ordinary words
 SUGGESTIONS_PER_ORPHAN = 3
 SHARED_KEY_MAX_NOTES = 8  # a tag or project shared by more notes than this says nothing about closeness

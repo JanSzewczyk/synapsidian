@@ -53,6 +53,16 @@ types:
     fields:
       date: {required: true, kind: date}
 
+  # One note per day, written only through `synapsidian devlog` (D164). `{date} devlog`, not
+  # `{date}`: Obsidian resolves links by file name, so a bare date would clash with the daily note.
+  devlog:
+    folder: Devlog
+    filename: "{date} devlog"
+    summary: false
+    obsidian_template: false
+    fields:
+      date: {required: true, kind: date}
+
   task:
     folder: Tasks
     filename: "{id} {title}"
