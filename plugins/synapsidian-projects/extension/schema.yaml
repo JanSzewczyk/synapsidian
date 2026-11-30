@@ -113,6 +113,9 @@ extend:
       project: {kind: link}
       # The milestone of the same project this task belongs to (D145).
       milestone: {kind: link}
+      # An issue assigned to the user, filed by the morning run's `github` source (D168).
+      # synapsidian-work's extension lists it too; enum widening skips a value already there.
+      source: {enum: [github]}
     folder_by: {field: project, folder: "Projects/{project}/Tasks"}
   # MADR 4 (D100, D107): its statuses, the decision's number within its project (from
   # `synapsidian-projects decision-number`), and a link forward from a superseded decision.
