@@ -1,0 +1,207 @@
+"""`synapsidian-projects repo-brief`: what needs the user on GitHub in the projects' repositories (D168)."""
+
+from __future__ import annotations
+
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+from conftest import PROJECTS
+
+SCRIPT = PROJECTS / "scripts" / "github.py"
+NOW = "2026-11-30T09:00+01:00"
+SINCE = "2026-11-27T09:00+01:00"
+
+
+def hub(title: str, repo: str | None, status: str = "active") -> dict:
+    return {"type": "project", "title": title, "status": status, "repo": repo, "path": f"Projects/{title}/{title}.md"}
+
+
+def run(notes: list[dict], fixture: dict | None, tmp_path: Path, *args: str) -> dict:
+    cmd = [sys.executable, str(SCRIPT), "--now", NOW, "--since", SINCE, *args]
+    if fixture is not None:
+        path = tmp_path / "gh.json"
+        path.write_text(json.dumps(fixture))
+        cmd += ["--from-json", str(path)]
+    proc = subprocess.run(cmd, input=json.dumps({"notes": notes}), capture_output=True, text=True)
+    assert proc.returncode == 0, proc.stderr
+    return json.loads(proc.stdout)
+
+
+def repo_answers(**over: object) -> dict:
+    base: dict = {"repo": {"default_branch": "main", "html_url": "https://github.com/acme/web", "stargazers_count": 5}}
+    return base | over
+
+
+def test_only_open_projects_with_a_github_repository_are_read(tmp_path):
+    notes = [
+        hub("Web", "https://github.com/acme/web"),
+        hub("Paused", "git@github.com:acme/paused.git", status="paused"),
+        hub("Done", "https://github.com/acme/done", status="done"),
+        hub("Dropped", "https://github.com/acme/dropped", status="dropped"),
+        hub("Gitlab", "https://gitlab.com/acme/other"),
+        hub("Garden", None),
+        hub("Web again", "https://github.com/ACME/web.git"),
+    ]
+    fixture = {"user": "me", "repos": {"acme/web": repo_answers(), "acme/paused": repo_answers()}}
+    out = run(notes, fixture, tmp_path)
+    assert [(r["project"], r["repo"]) for r in out["repos"]] == [("Web", "acme/web"), ("Paused", "acme/paused")]
+    assert out["without_github"] == ["Gitlab", "Garden"]
+    only = run(notes, fixture, tmp_path, "--project", "paused")
+    assert [r["repo"] for r in only["repos"]] == ["acme/paused"]
+
+
+def test_a_local_path_hub_is_read_through_its_origin(tmp_path):
+    clone = tmp_path / "clone"
+    clone.mkdir()
+    subprocess.run(["git", "init", "-q", str(clone)], check=True)
+    subprocess.run(["git", "-C", str(clone), "remote", "add", "origin", "git@github.com:acme/local.git"], check=True)
+    out = run([hub("Local", str(clone))], {"repos": {"acme/local": repo_answers()}}, tmp_path)
+    assert [r["repo"] for r in out["repos"]] == ["acme/local"]
+
+
+def test_no_gh_sign_in_is_a_status_not_an_error(tmp_path):
+    out = run([hub("Web", "https://github.com/acme/web")], {"gh": "not signed in"}, tmp_path)
+    assert out["ok"] is True and out["gh"] == "not signed in" and out["repos"] == []
+
+
+def test_no_repositories_never_calls_gh(tmp_path):
+    out = run([hub("Garden", None)], {"gh": "missing"}, tmp_path)
+    assert out["gh"] == "unused" and out["repos"] == [] and out["without_github"] == ["Garden"]
+
+
+def test_archived_and_unreadable_repositories_are_skipped(tmp_path):
+    notes = [hub("Old", "https://github.com/acme/old"), hub("Gone", "https://github.com/acme/gone")]
+    fixture = {"repos": {"acme/old": {"repo": {"archived": True}}, "acme/gone": {"repo": "denied"}}}
+    out = run(notes, fixture, tmp_path)
+    assert out["repos"] == []
+    reasons = {s["repo"]: s["skipped"] for s in out["skipped"]}
+    assert reasons["acme/old"] == "archived on GitHub" and reasons["acme/gone"].startswith("not readable")
+
+
+def test_pull_requests_are_grouped_and_escalated_like_the_work_brief(tmp_path):
+    failing = {
+        "number": 7,
+        "title": "Fix login",
+        "url": "u7",
+        "createdAt": "2026-11-20T10:00Z",
+        "statusCheckRollup": [{"conclusion": "FAILURE"}],
+        "commits": [{"committedDate": "2026-11-21T10:00Z"}],
+    }
+    ready = {
+        "number": 8,
+        "title": "Docs",
+        "url": "u8",
+        "createdAt": "2026-11-29T10:00Z",
+        "reviewDecision": "APPROVED",
+        "statusCheckRollup": [{"conclusion": "SUCCESS"}],
+        "latestReviews": [{"author": {"login": "alex"}, "state": "APPROVED", "submittedAt": "2026-11-29T12:00Z"}],
+    }
+    answers = repo_answers(
+        mine=[failing, ready],
+        requested=[{"number": 9, "title": "Review me", "url": "u9", "createdAt": "2026-11-24T10:00Z"}],
+        merged=[
+            {"number": 5, "title": "Old", "url": "u5", "mergedAt": "2026-11-26T10:00Z"},
+            {"number": 6, "title": "New", "url": "u6", "mergedAt": "2026-11-28T10:00Z"},
+        ],
+        open_prs=[{"author": {"login": "dependabot[bot]"}}, {"author": {"login": "app/renovate"}}, {"author": {}}],
+    )
+    prs = run([hub("Web", "https://github.com/acme/web")], {"repos": {"acme/web": answers}}, tmp_path)["repos"][0]
+    prs = prs["prs"]
+    assert [p["number"] for p in prs["stuck"]] == [7] and prs["stuck"][0]["escalate"] is True
+    assert [p["number"] for p in prs["ready"]] == [8]
+    assert [p["number"] for p in prs["waiting_on_me"]] == [9]
+    assert {p["number"] for p in prs["escalate"]} == {7, 9}
+    assert [p["number"] for p in prs["merged"]] == [6]
+    assert prs["bots"] == 2 and prs["open"] == 3
+
+
+def test_issues_assigned_new_flagged_stale_and_unanswered_mentions(tmp_path):
+    issues = [
+        {"number": 1, "title": "Mine", "url": "i1", "assignees": [{"login": "Me"}], "author": {"login": "me"},
+         "createdAt": "2026-11-01T10:00Z", "updatedAt": "2026-11-29T10:00Z"},
+        {"number": 2, "title": "Crash", "url": "i2", "labels": [{"name": "Bug"}], "author": {"login": "alex"},
+         "createdAt": "2026-11-28T10:00Z", "updatedAt": "2026-11-28T10:00Z"},
+        {"number": 3, "title": "Ancient", "url": "i3", "author": {"login": "alex"},
+         "createdAt": "2026-01-01T10:00Z", "updatedAt": "2026-02-01T10:00Z"},
+        {"number": 4, "title": "Bot", "url": "i4", "author": {"login": "renovate[bot]"},
+         "createdAt": "2026-11-28T10:00Z", "updatedAt": "2026-11-28T10:00Z"},
+    ]  # fmt: skip
+    mentions = [
+        {"number": 10, "title": "Question", "html_url": "m10", "user": {"login": "alex"}},
+        {"number": 11, "title": "Answered", "html_url": "m11", "user": {"login": "alex"}},
+        {"number": 12, "title": "Fresh", "html_url": "m12", "user": {"login": "sam"}, "pull_request": {}},
+    ]
+    comments = {"10": [{"user": {"login": "me"}}, {"user": {"login": "alex"}}], "11": [{"user": {"login": "me"}}]}
+    answers = repo_answers(issues=issues, mentions=mentions, comments=comments)
+    fixture = {"user": "me", "repos": {"acme/web": answers}}
+    out = run([hub("Web", "https://github.com/acme/web")], fixture, tmp_path)["repos"][0]
+    got = out["issues"]
+    assert [i["number"] for i in got["assigned"]] == [1]
+    assert [i["number"] for i in got["new"]] == [2]
+    assert [i["number"] for i in got["flagged"]] == [2] and got["flagged"][0]["labels"] == ["Bug"]
+    assert got["stale"] == 1 and got["open"] == 4
+    assert [(m["number"], m["by"], m["pull_request"]) for m in got["mentions"]] == [
+        (10, "alex", False),
+        (12, "sam", True),
+    ]
+    assert {a["kind"] for a in out["attention"]} == {"mention"}
+
+
+def test_ci_releases_security_discussions_and_milestones(tmp_path):
+    answers = repo_answers(
+        repo={"default_branch": "trunk", "html_url": "https://github.com/acme/web", "has_discussions": True},
+        runs=[
+            {"workflowName": "CI", "conclusion": "failure", "status": "completed", "url": "r1"},
+            {"workflowName": "Docs", "conclusion": "success", "status": "completed", "url": "r2"},
+            {"workflowName": "Docs", "conclusion": "failure", "status": "completed", "url": "r3"},
+            {"workflowName": "Lint", "conclusion": None, "status": "in_progress", "url": "r4"},
+        ],
+        releases=[
+            {"tagName": "v2", "publishedAt": "2026-11-29T10:00Z", "isLatest": True},
+            {"tagName": "v1", "publishedAt": "2026-10-01T10:00Z"},
+        ],
+        ahead_by=4,
+        dependabot=[{"security_advisory": {"severity": "critical"}}, {"security_vulnerability": {"severity": "low"}}],
+        code_scanning="denied",
+        secret_scanning=[{"number": 1}],
+        discussions=[
+            {"number": 1, "title": "Idea", "url": "d1", "createdAt": "2026-11-28T10:00Z", "author": {"login": "alex"},
+             "comments": {"totalCount": 0}, "category": {"isAnswerable": False}},
+            {"number": 2, "title": "Help", "url": "d2", "createdAt": "2026-11-28T10:00Z", "author": {"login": "sam"},
+             "comments": {"totalCount": 2}, "category": {"isAnswerable": True}, "isAnswered": True},
+        ],
+        milestones=[
+            {"title": "1.0", "html_url": "ms1", "due_on": "2026-11-25T08:00Z", "open_issues": 2, "closed_issues": 5},
+            {"title": "2.0", "html_url": "ms2", "due_on": "2027-03-01T08:00Z"},
+        ],
+    )  # fmt: skip
+    out = run([hub("Web", "https://github.com/acme/web")], {"user": "me", "repos": {"acme/web": answers}}, tmp_path)
+    r = out["repos"][0]
+    assert r["ci"] == {"branch": "trunk", "workflows": 2, "failing": [
+        {"workflow": "CI", "url": "r1", "at": None, "conclusion": "failure"}]}  # fmt: skip
+    assert r["releases"]["latest"]["tag"] == "v2" and [x["tag"] for x in r["releases"]["new"]] == ["v2"]
+    assert r["releases"]["commits_since_latest"] == 4
+    assert r["security"] == {"dependabot": {"critical": 1, "low": 1}, "code_scanning": None, "secret_scanning": 1}
+    assert [d["number"] for d in r["discussions"]] == [1]
+    assert [(m["title"], m["overdue"]) for m in r["milestones"]] == [("1.0", True)]
+    assert [a["kind"] for a in r["attention"]] == ["ci", "security", "security", "milestone"]
+    assert r["errors"] == []
+
+
+def test_one_failing_part_does_not_lose_the_rest(tmp_path):
+    answers = repo_answers(
+        issues="error", runs=[{"workflowName": "CI", "conclusion": "success", "status": "completed"}]
+    )
+    r = run([hub("Web", "https://github.com/acme/web")], {"repos": {"acme/web": answers}}, tmp_path)["repos"][0]
+    assert r["errors"] == ["issues: issues failed"] and r["issues"]["open"] == 0 and r["ci"]["workflows"] == 1
+
+
+def test_the_command_is_wired_into_the_add_on():
+    text = (PROJECTS / "bin" / "synapsidian-projects").read_text()
+    assert 'repo-brief) exec "$root/scripts/run.sh" "$root/scripts/github.py"' in text
+    hook = subprocess.run(
+        [str(PROJECTS / "bin" / "synapsidian-projects"), "hook", "morning"], capture_output=True, text=True
+    )
+    assert hook.returncode == 0 and "repo-brief" in hook.stdout and "D96" in hook.stdout
