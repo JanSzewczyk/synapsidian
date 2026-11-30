@@ -32,7 +32,7 @@ With [synapsidian-work](/synapsidian/extensions/work/) installed, `synapsidian-w
 
 ## Steps
 
-1. **Check.** Lists the scheduled tasks and, for each synapsidian task, whether it exists and is enabled, its schedule, and its last run with its status. A run still `running` long after it started, or a missing commit in the vault for that run, usually means it is waiting on a permission prompt. With `check`, it reports a table and stops.
+1. **Check.** Lists the scheduled tasks and, for each synapsidian task, whether it exists and is enabled, its schedule, and its last run with its status. A run still `running` long after it started, or a missing commit in the vault for that run, usually means it is waiting on a permission prompt. It also reads the `sources:` line of the latest scheduled morning brief and names each source the scheduled session could not reach (a connector missing there, `gh` signed out); see [Morning sources](/synapsidian/configuration/morning-sources/). With `check`, it reports a table and stops.
 2. **Create or fix.** It asks once, because scheduled tasks are standing configuration. Then it creates the missing tasks, with notifications off, or fixes a wrong prompt. It changes a schedule only when you ask, and never deletes a task you made.
 3. **Permission mode and folder.** These two settings cannot be set by the tools, so you set them yourself.
 

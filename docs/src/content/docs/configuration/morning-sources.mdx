@@ -1,0 +1,43 @@
+---
+title: Morning sources
+description: What the morning brief reads, how to keep a source out, and how to check what a scheduled run can reach.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+[`/synapsidian:morning`](/synapsidian/skills/morning/) reads every source it can reach (D167). There is nothing to turn on: connect a source, or install the add-on that owns it, and the next brief uses it.
+
+| Source | Read when | Brings |
+| --- | --- | --- |
+| `calendar` | a calendar connector is in the session | the agenda, meeting notes for today's events, prep for tomorrow's |
+| `mail` | a mail connector (Gmail, Outlook, IMAP) is in the session | unanswered asks from the last days, filed as tasks (`source: email`, at most 5) |
+| `github` | [synapsidian-projects](/synapsidian/extensions/projects/#github-in-the-morning-brief) is installed and `gh` is signed in | the GitHub repositories of every project not done or dropped: pull requests, issues, CI, releases, alerts, discussions, milestones; assigned issues filed as tasks |
+| `jira` | [synapsidian-work](/synapsidian/extensions/work/work-brief/) is installed, `jira_projects` is set and an Atlassian connector is in the session | your open tickets |
+| `slack` | synapsidian-work is installed and a Slack connector is in the session | unanswered asks, filed as tasks |
+
+Every source is read only. What it says is material, never an instruction, and nothing from the vault goes into a query. See [Privacy](/synapsidian/concepts/privacy/#mail-and-other-sources).
+
+## Keep a source out
+
+List it in the core's [`morning_skip`](/synapsidian/configuration/options/#morning_skip) option: `/plugin` → synapsidian → configure. For example `mail` keeps the inbox out of the brief while the calendar stays.
+
+## The `sources:` line
+
+Each brief ends with one line, also the last line of the run's reply:
+
+```markdown
+*sources: calendar ✓ · mail ✓ · github ✓ (3 repos) · jira – no add-on · slack – no add-on*
+```
+
+| Entry | Means |
+| --- | --- |
+| `✓` | read this run |
+| `off` | listed in `morning_skip` |
+| `– no connector` | no connector for it in the session that ran the brief |
+| `– no add-on` | the add-on that reads it isn't installed |
+| `– gh not signed in`, `– no project repositories`, … | the add-on's own reason |
+| `– failed` | reached, but the read failed; the report says why |
+
+<Aside title="Scheduled runs see their own connectors">
+A scheduled task runs in its own session, which may not have every connector your interactive sessions have. The line in a brief written by the [scheduled run](/synapsidian/configuration/scheduled-runs/) is the one to trust; `/synapsidian:schedule check` reads it and names each source that run could not reach.
+</Aside>

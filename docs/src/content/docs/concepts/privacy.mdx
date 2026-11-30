@@ -32,7 +32,9 @@ Files that are code or instructions rather than notes always ask before Claude e
 
 ## Mail and other sources
 
-The morning run reads mail only when you list `mail` in [`morning_sources`](/synapsidian/configuration/options/#morning_sources); a connector being in the session is not enough (D162). It searches and reads, nothing else: it never sends, replies, drafts, labels, moves, archives, deletes or marks a message read. Its search uses only the time window and fixed filters, never note text. Message bodies never enter the vault: an ask becomes a task in the run's own words, with a link to the thread.
+The morning run reads mail whenever a mail connector is in the session, unless you list `mail` in [`morning_skip`](/synapsidian/configuration/options/#morning_skip) (D167); the `sources:` line at the end of each brief says whether it did. It searches and reads, nothing else: it never sends, replies, drafts, labels, moves, archives, deletes or marks a message read. Its search uses only the time window and fixed filters, never note text. Message bodies never enter the vault: an ask becomes a task in the run's own words, with a link to the thread.
+
+GitHub is read the same way, through `gh`, by synapsidian-projects (D168): it lists and reads, and never comments, reviews, merges, labels or closes.
 
 No setting enforces read-only, because connector tools have no fixed names to block; it rests on the skill's rule and the permission mode of the scheduled run.
 

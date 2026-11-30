@@ -36,13 +36,13 @@ Inspired by [eugeniughelbur/obsidian-second-brain](https://github.com/eugeniughe
 ### 🔎 Knowledge and review
 
 - **🧠 [Research and thinking tools](plugins/synapsidian/README.md)** — `research` writes a cited dossier from the vault first and the web for the gaps; `think` and `find` work on what the vault knows
-- **🌅 [Morning brief, evening run, reviews](plugins/synapsidian/README.md)** — `morning`, `evening`, `recap`, `review` and `schedule` keep the vault current; the morning run can also file unanswered mail asks as tasks (opt-in, read-only)
+- **🌅 [Morning brief, evening run, reviews](plugins/synapsidian/README.md)** — `morning`, `evening`, `recap`, `review` and `schedule` keep the vault current; the morning run reads every source it can reach (calendar, mail asks filed as tasks, add-on sources), read-only, and ends with a `sources:` line; `morning_skip` keeps one out
 - **🩺 [Vault health](plugins/synapsidian/README.md)** — `health` applies safe mechanical fixes and lists what needs a decision
 
 ### 🧩 Add-ons
 
-- **💼 [Work](plugins/synapsidian-work/README.md)** — 1:1 notes, the stand-up note, pull requests, Jira, and asks from email and Slack in the morning brief
-- **🗂️ [Projects](plugins/synapsidian-projects/README.md)** — a hub note with a kanban board per project, plus milestones, decisions, specs, changes, bug investigations, postmortems, architecture notes and mind maps
+- **💼 [Work](plugins/synapsidian-work/README.md)** — 1:1 notes, the stand-up note, Jira, asks from email and Slack, and pull requests when synapsidian-projects isn't installed
+- **🗂️ [Projects](plugins/synapsidian-projects/README.md)** — a hub note with a kanban board per project, plus milestones, decisions, specs, changes, bug investigations, postmortems, architecture notes, mind maps, and each project's GitHub repository in the morning brief
 - **🪟 [Dock](plugins/synapsidian-dock/README.md)** — the brief in a band above the prompt, with a Tasks pane whose keys change a task without a Claude turn
 
 ### 🔒 Safety
@@ -92,7 +92,8 @@ Before you begin, ensure you have the following installed:
 - **[Obsidian](https://obsidian.md)** 1.14 or later (core Bases with kanban); on macOS `brew install --cask obsidian`
 - **[uv](https://docs.astral.sh/uv/)** — runs the Python scripts; it fetches Python 3.12+ and each script's libraries itself, e.g. trafilatura, markitdown, youtube-transcript-api, pypdfium2, and for `visual` yt-dlp with a bundled ffmpeg
 - **Git** for version control
-- **synapsidian-work only** — [`gh`](https://cli.github.com) for pull requests, the Atlassian connector for Jira, Gmail and Slack connectors for asks
+- **synapsidian-projects** — [`gh`](https://cli.github.com) for the projects' GitHub repositories in the morning brief (optional)
+- **synapsidian-work only** — `gh` for pull requests without synapsidian-projects, the Atlassian connector for Jira, Gmail and Slack connectors for asks
 
 Four Obsidian community plugins are required and set up by `/synapsidian:setup`: Git (history for your own edits), Excalidraw (drawings), Templater (notes you make by hand, from templates synapsidian generates in `Templates/Generated/`) and Calendar Bases (calendar views of tasks, meetings and goals). synapsidian-projects adds Folder notes (a click on a project's folder opens its hub) and Excalidraw Extras (Mermaid diagrams turned into editable drawings). Every setup ends with a short report: what is ready, what this run added, and what is still needed, with how to add it. Setup also offers Claudian, Claude Code in Obsidian's sidebar, as a recommended extra. Why each, and the optional ones: [plugins/synapsidian/references/obsidian-plugins.md](plugins/synapsidian/references/obsidian-plugins.md). No API keys, no MCP server.
 
