@@ -9,6 +9,53 @@ The sections before synapsidian-dock 0.6.0 were reconstructed from git history o
 commits that changed each plugin's version; some versions in between had no release commit of their
 own and are folded into the next one.
 
+## [0.37.0 synapsidian] — 2026-11-30
+
+### Added
+
+- `morning_skip` option: sources the morning run must not read (`calendar`, `mail`, or an add-on's `github`, `jira`, `slack`) (D167).
+- Every morning brief and report ends with a `sources:` line: each source and how it went (`✓`, `off`, `– no connector`, `– no add-on`, or an add-on's reason).
+- The morning run calls `synapsidian-projects hook morning` when synapsidian-projects is installed, for the projects' GitHub repositories (D168).
+- `/synapsidian:schedule check` reads the `sources:` line of the latest scheduled brief and names each source that run could not reach.
+
+### Changed
+
+- The morning run reads mail whenever a mail connector is in the session, like the calendar; no opt-in. `sources.md` gets a row for the calendar.
+
+### Removed
+
+- The `morning_sources` option. To keep mail out of the brief, list `mail` in `morning_skip`.
+
+## [0.9.0 synapsidian-work] — 2026-11-30
+
+### Added
+
+- `work-brief` takes `projects-github` (synapsidian-projects reads the pull requests, so it skips them), `skip-jira` and `skip-slack` (from the core's `morning_skip`).
+
+### Changed
+
+- With synapsidian-projects installed, the morning run reads pull requests once, there; without it, `github_repos` works as before.
+- Requires synapsidian ~0.37.0.
+
+## [0.14.0 synapsidian-projects] — 2026-11-30
+
+### Added
+
+- `synapsidian-projects repo-brief`: reads, through `gh` and only reading, the GitHub repository of every project not `done` or `dropped` (archived repositories skipped): pull requests, issues (assigned, new, flagged, stale, unanswered mentions), CI on the default branch, releases, Dependabot, code scanning and secret scanning alerts, discussions and milestones (D168).
+- `synapsidian-projects hook morning`: a **Projects** section in the morning brief, failing CI, critical alerts, escalated PRs and unanswered mentions under Needs attention, merged PRs under Done, and issues assigned to you filed as tasks (`source: github`). Pull requests are never filed.
+- `project status` adds the repository's GitHub facts since the last status.
+- `github` is a `task.source` value of the extension; run `/synapsidian-projects:setup` after updating.
+
+### Changed
+
+- Requires synapsidian ~0.37.0.
+
+## [0.9.2 synapsidian-dock] — 2026-11-30
+
+### Changed
+
+- Requires synapsidian ~0.37.0.
+
 ## [0.36.1 synapsidian] — 2026-11-30
 
 ### Fixed
