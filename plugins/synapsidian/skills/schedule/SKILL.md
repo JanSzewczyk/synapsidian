@@ -29,6 +29,8 @@ Each prompt is the slash command followed by: "Unattended run of the synapsidian
 
 List the scheduled tasks (scheduled-tasks tools). For each synapsidian task: exists, enabled, its cron (the default, or the user's own), last run and its status (`list_task_runs`). A run that is still `running` long after it started, or a missing commit in the vault for that run, usually means it is waiting on a permission prompt: the task's permission mode isn't `auto`.
 
+**Morning sources (D167):** the morning run reads every source it can reach and ends its `brief` block with a `sources:` line. Read that line in the newest daily note written by a scheduled morning run (`synapsidian note daily` gives today's) and report each source that isn't `✓`: `– no connector` means the scheduled session doesn't have that connector (connect it for scheduled tasks in the app, or skip it); `off` is the user's `morning_skip`; an add-on's reason (`gh not signed in`) is fixed in that tool. To stop a source, the user lists it in synapsidian's `morning_skip` option (`/plugin` → synapsidian → configure).
+
 With `check`, report as a table and stop.
 
 ## 2. Create or fix

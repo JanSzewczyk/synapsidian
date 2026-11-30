@@ -1,24 +1,39 @@
-# Morning sources (D162)
+# Morning sources (D162, D167)
 
-A **source** is an external system the morning run reads through a connector in the session (an
-MCP server), turns into brief lines and, for some sources, tasks. Scripts can't see connectors, so
-the skill detects and reads them; scripts only file and dedup. Add-on skills read this file with
-`synapsidian ref sources`.
+A **source** is an external system the morning run reads, turns into brief lines and, for some
+sources, tasks. The core's sources come through a connector in the session (an MCP server); scripts
+can't see connectors, so the skill detects and reads them, and scripts only file and dedup. An
+add-on brings its own sources through its morning hook (synapsidian-projects: `github`;
+synapsidian-work: `jira`, `slack`). Add-on skills read this file with `synapsidian ref sources`.
 
-## Opt-in
+## Automatic, with an opt-out
 
-- Option `morning_sources`, a list (a JSON array, or values separated by commas or newlines). Each
-  value names one source: `mail` today.
-- Empty, or still reading `${user_config...}`: no source runs and nothing is said (D86).
-- A value no source has (a typo): one line in the run's report, `morning_sources: unknown source "<value>"`. Never in the brief.
-- Enabled, but no connector for it in this session: one line in the report,
-  `mail: no mail connector in this session`. The user opted in, so the silence of D86 does not apply.
-- No auto-detection. A connector being present is never a reason to read it: reading mail
-  unattended needs the user's yes, given through the option.
+- Every source the run can reach is read: a core source when a connector for it is in the session,
+  an add-on source when the add-on is installed and its own conditions hold.
+- Option `morning_skip`, a list (a JSON array, or values separated by commas or newlines), names the
+  sources the run must not read: `calendar`, `mail`, or an add-on's source (`github`, `jira`,
+  `slack`). Empty, or still reading `${user_config...}`: nothing is skipped.
+- The run states both before an add-on's steps run: `sources skip: <values>` (or `none`) and
+  `sources on: <core sources it will read>` (or `none`). An add-on's printed hook maps them to its
+  own steps; the core knows no add-on argument names (D90).
+- A `morning_skip` value no source has is not checked: an add-on that isn't installed may own it.
 
-**The calendar is not a `morning_sources` value.** It is used whenever a calendar connector is
-present and skipped silently otherwise. Its reads follow the rules below (read-only, material,
-window).
+## The `sources:` line
+
+The run ends its report with one line naming every source and how it went, and writes the same line,
+in italics, as the last line of the `brief` block: `sources: calendar ✓ · mail ✓ · github ✓ (3 repos) · jira – no add-on`.
+
+| Entry | Means |
+| --- | --- |
+| `<source> ✓` | read this run (an add-on may add a count) |
+| `<source> off` | listed in `morning_skip` |
+| `<source> – no connector` | a core source with no connector for it in this session |
+| `<source> – <reason>` | an add-on's own reason, from its hook (`gh not signed in`, `no project repositories`) |
+| `<add-on sources> – no add-on` | `github` without synapsidian-projects; `jira`, `slack` without synapsidian-work |
+| `<source> – failed` | it was reached but the read failed; the report says why |
+
+The line is how a user checks what a scheduled run can actually reach: the scheduled session's
+connectors can differ from an interactive one's.
 
 ## Common rules, for every source
 
@@ -85,6 +100,19 @@ after the add-on sections (`**Pull requests**`, `**Jira**`) and before **Coming 
 overdue or due today appears once, in its task place. A message about something an existing task
 covers is dropped, whichever plugin read it.
 
+## Source: `calendar`
+
+| Row | Value |
+| --- | --- |
+| Value | `calendar` |
+| Connector | one that lists calendar events; the first one found in the session |
+| Reads | today's and tomorrow's events, in the user's timezone |
+| Window | today and tomorrow (not the common rule) |
+| Limits | none beyond the two days |
+| Dedup key | the event's id (`event_id` on the meeting note) |
+| May file | meeting notes and person stubs, as `meetings.md` says; never a task |
+| Brief | `agenda`, and tomorrow's meetings as prep in Needs attention, item 7 |
+
 ## Source: `mail`
 
 | Row | Value |
@@ -101,9 +129,13 @@ covers is dropped, whichever plugin read it.
 ## Ownership with add-ons
 
 One reader per source per run. The morning run states once, before an add-on's steps run, which
-sources are on (`sources on: mail`, or `sources on: none`). An add-on that also reads one of them
-maps that statement to its own argument in its printed hook reference, and skips its own read; with
-the source off, it reads as before. The core knows no add-on argument names (D90).
+core sources it reads (`sources on: mail`, or `sources on: none`) and which sources are skipped
+(`sources skip: ...`). An add-on that also reads one of them maps that statement to its own argument
+in its printed hook reference, and skips its own read; with the source off, it reads as before. Two
+add-ons hand over the same way: synapsidian-work leaves pull requests to synapsidian-projects when
+both print morning steps. The core knows no add-on argument names (D90).
+
+Each add-on's hook says what its `sources:` entries are; the run puts them after the core's.
 
 An add-on version whose hook doesn't know the statement reads the source too: dedup by
 `source_link` stops a second task, and one item, one place drops a second Needs attention line.
