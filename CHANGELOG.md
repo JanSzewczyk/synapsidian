@@ -9,6 +9,12 @@ The sections before synapsidian-dock 0.6.0 were reconstructed from git history o
 commits that changed each plugin's version; some versions in between had no release commit of their
 own and are folded into the next one.
 
+## [0.37.1 synapsidian] — 2026-11-30
+
+### Fixed
+
+- The morning brief's `sources:` line lists only the core sources and the sources of installed add-ons; a vault without synapsidian-work no longer shows `jira – no add-on · slack – no add-on`, nor one without synapsidian-projects `github – no add-on` (D169).
+
 ## [0.37.0 synapsidian] — 2026-11-30
 
 ### Added
