@@ -55,8 +55,8 @@ Fill its sections with Edit, in English:
 
 1. Work the findings into existing notes per `ingest.md` step 4 (search first, edit in place, contradictions corrected with `## History` or marked). Cite the dossier (`per [[<dossier>]]`) or the source note. At most about 12 notes.
 2. Annotate each new source note per `ingest.md` step 5.
-3. Devlog bullet: `Researched [[<dossier>]]: updated [[A]]; new [[B]]`.
-4. One commit: `synapsidian commit --skill research --message "<short question>: <n> sources, <m> notes updated" <dossier, sources, notes, daily note>`. If it reports `broken_links`, fix them as the conventions say.
+3. Devlog bullet with `synapsidian devlog add` (stdin): `- Researched [[<dossier>]]: updated [[A]]; new [[B]]`.
+4. One commit: `synapsidian commit --skill research --message "<short question>: <n> sources, <m> notes updated" <dossier, sources, notes, the devlog command's rels>`. If it reports `broken_links`, fix them as the conventions say.
 5. Answer the user in their language: the answer first (short), then the dossier link, the kept sources, the notes updated or created, and the open questions.
 
 When the question is one that keeps moving (a library's state, prices, a regulation in progress), offer once to watch it: `synapsidian note set --file "<dossier rel>" --field watch=<weekly|monthly|quarterly>` (D134).

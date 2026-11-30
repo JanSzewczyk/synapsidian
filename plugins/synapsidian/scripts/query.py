@@ -107,7 +107,7 @@ SINCE_SKILL_MAX_DAYS = 7  # a long weekend and more; past that, the `since_skill
 
 AS_OF = re.compile(r"\(as of (\d{4}-\d{2}-\d{2})\)")
 CODE = re.compile(r"^(```|~~~).*?^\1|`[^`\n]+`", re.M | re.S)
-NO_CHECKIN_TYPES = {"daily", "review", "capture", "source"}
+NO_CHECKIN_TYPES = {"daily", "devlog", "review", "capture", "source"}
 CHECKIN_STATE = "checkin.json"
 
 

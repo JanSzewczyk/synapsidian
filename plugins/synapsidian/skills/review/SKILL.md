@@ -29,7 +29,7 @@ It applies only the safe fixes (tag format, missing `created` from git, link let
 
 ## 3. Gather the period
 
-- **Devlog:** the `devlog` block of every daily note in the period (`synapsidian block get --file "Daily/<date>.md" --name devlog`).
+- **Devlog:** every day of the period that has bullets (`synapsidian devlog get --since <start> --until <end>`).
 - **Tasks:** done in the period (`synapsidian query notes --type task --where status=done --where "done_on>=<start>" --where "done_on<=<end>"`), still open (`--where status!=done --where status!=dropped`), created in the period (`--where "created>=<start>"`).
 - **Decisions, meetings, projects:** `synapsidian query notes --type decision --where "created>=<start>"`, the same for `meeting`, and, when the vault has projects (see conventions), `--type project --where status=active`.
 - **Goals:** `synapsidian query notes --type goal --where status!=dropped`, then each goal's `## Progress log` lines dated in the period. Goals marked `achieved` stay in only when the change falls in the period (their log, or `modified`).

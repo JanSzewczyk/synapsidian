@@ -24,4 +24,4 @@ Used by `/synapsidian:save`, the evening run and `meeting import` to decide what
 
 ## Devlog line (`/synapsidian:save`)
 
-The evening run writes its devlog by its own rules. Each save adds one bullet to the `devlog` block of today's daily note: what got done, in plain words, with links ("Fixed rounding in [[Report export]] (ABC-123)"). If the block already has bullets, append; merge bullets about the same piece of work, but there is no limit on how many the day gets.
+The evening run writes its devlog by its own rules. Each save adds one bullet to today's devlog note (`Devlog/<date> devlog.md`, D164) with `synapsidian devlog add`: what got done, in plain words, with links ("Fixed rounding in [[Report export]] (ABC-123)"). `devlog get` shows the bullets the day has; when the new one is about the same piece of work as one of them, rewrite the day with `devlog set` instead, merged. There is no limit on how many the day gets.

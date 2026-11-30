@@ -8,7 +8,7 @@ const steps = [
   { cmd: "task", label: "Tasks", note: "Add, update, close or list numbered tasks", writes: "Tasks/" },
   { cmd: "find", label: "Find", note: "Search the vault and answer with links", writes: "nothing" },
   { cmd: "morning", label: "Morning", note: "Brief, agenda and meeting notes for the day", writes: "Daily/" },
-  { cmd: "evening", label: "Evening", note: "Devlog from the day's sessions; decisions and how-tos filed", writes: "Daily/, notes" },
+  { cmd: "evening", label: "Evening", note: "Devlog from the day's sessions; decisions and how-tos filed", writes: "Devlog/, notes" },
   { cmd: "review", label: "Review", note: "Weekly, monthly or quarterly review and a health pass", writes: "Reviews/" },
 ].map((s) => ({ ...s, show: s.show ?? `/synapsidian:${s.cmd}` }));
 

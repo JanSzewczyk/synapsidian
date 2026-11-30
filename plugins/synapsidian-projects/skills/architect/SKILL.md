@@ -94,7 +94,7 @@ Never drop the user's text. After the blocks, update `scanned_commit` and `scann
 
 ## 5. Finish
 
-1. Add a devlog bullet (`synapsidian note daily`, then the `devlog` block): `Documented the architecture of <app> ([[<app> Overview]], N module notes)`, or `Refreshed ...`.
+1. Add a devlog bullet with `synapsidian devlog add` (stdin): `- Documented the architecture of <app> ([[<app> Overview]], N module notes)`, or `- Refreshed ...`. Commit the paths in its `rels` too.
 2. Add a Log line to the hub.
 3. Make one commit:
    ```bash

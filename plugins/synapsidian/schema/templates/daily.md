@@ -10,8 +10,7 @@
 
 
 ## Devlog
-<!-- @generated:devlog -->
-<!-- @end -->
+
 
 ## Written overnight
 <!-- @generated:overnight -->

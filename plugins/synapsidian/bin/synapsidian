@@ -5,7 +5,7 @@ set -e
 root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 
 usage() {
-  echo "usage: synapsidian {note|find|block|commit|brief|validate|setup|sessions|when|query|health|source|frames|pages} [args...]" >&2
+  echo "usage: synapsidian {note|devlog|find|block|commit|brief|validate|setup|sessions|when|query|health|source|frames|pages} [args...]" >&2
   echo "       synapsidian ref <name>   print references/<name>.md (for add-on skills, which can't see this plugin's root)" >&2
   echo "       synapsidian <command> --help" >&2
 }
@@ -14,7 +14,7 @@ usage() {
 cmd=$1
 shift
 case "$cmd" in
-  note | find | block | commit | brief | validate | setup | sessions | when | query | health | source | frames | pages) ;;
+  note | devlog | find | block | commit | brief | validate | setup | sessions | when | query | health | source | frames | pages) ;;
   ref)
     case "${1:-}" in
       "" | *[!a-z0-9-]*) usage; exit 2 ;;

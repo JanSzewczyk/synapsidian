@@ -20,7 +20,7 @@ For a summary in chat that writes nothing, use [`/synapsidian:recap`](/synapsidi
 ## Steps
 
 1. **Health.** `synapsidian health --fix` applies the safe fixes the weekday run missed. Everything else, stuck tasks included (`doing` or `waiting` with no change for over 14 days), goes into the review as a list.
-2. **Gather.** The `devlog` of every daily note in the period; tasks done, still open and created; decisions and meetings created; active projects when the vault has them; goals and their progress log lines dated in the period. A month or quarter review builds on the week reviews instead of re-reading every day.
+2. **Gather.** The devlog of every day in the period; tasks done, still open and created; decisions and meetings created; active projects when the vault has them; goals and their progress log lines dated in the period. A month or quarter review builds on the week reviews instead of re-reading every day.
 3. **Write** `Reviews/<period_end> <kind> review.md`.
 4. **Commit** the review and every file the health pass fixed, and reply with its Summary and Open threads.
 
@@ -53,7 +53,7 @@ A goal past its target, or with nothing logged all period, gets the choice it ne
 ```bash
 synapsidian when review [--date D]
 synapsidian health --fix
-synapsidian block get --file "Daily/<date>.md" --name devlog
+synapsidian devlog get --since <start> --until <end>
 synapsidian query notes --type task | decision | meeting | goal | review ...
 synapsidian note new --type review --title "<kind> review" --field period=<kind> --field period_start=<start> --field period_end=<end>
 synapsidian commit --skill review --message "<kind> review <end>, <n> health fixes" ...

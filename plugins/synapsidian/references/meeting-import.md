@@ -106,9 +106,9 @@ Per `extraction.md`, from the Decisions and Details:
 
 ## 7. Finish
 
-1. `synapsidian note daily`, then add one devlog bullet (`synapsidian block get` / `synapsidian block set --name devlog`): "Imported the Gemini notes of [[<meeting note>]]: <n> action items, <tasks created and matched>."
+1. Add one devlog bullet for the meeting's day with `synapsidian devlog add --date <date>` (stdin): "- Imported the Gemini notes of [[<meeting note>]]: <n> action items, <tasks created and matched>."
 2. Mark the source integrated: `synapsidian note set --file "<Sources/... rel>" --field summary="Gemini's notes of <event title> on <date>" --field tags="meeting" --field integrated=<today>`.
-3. Commit every touched file: `synapsidian commit --skill meeting --message "import Gemini notes <event title> <date>" "<rel>" ...`.
+3. Commit every touched file, the devlog command's `rels` included: `synapsidian commit --skill meeting --message "import Gemini notes <event title> <date>" "<rel>" ...`.
 4. Report: the note link and which sections were filled or kept; tasks created; each skipped duplicate with the task it matched; next steps over the cap; decisions and person notes updated; a partial copy, if so.
 
 ## Sweep (`import today`, and the evening run)

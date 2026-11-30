@@ -21,11 +21,14 @@ Only the text between `<!-- @generated:<name> -->` and the next `<!-- @end -->` 
 | --- | --- | --- |
 | `brief` | `## Brief` | `morning`, or `daily` when the morning run has not written it |
 | `agenda` | `## Agenda` | `morning`, `daily`, `meeting` |
-| `devlog` | `## Devlog` | `evening`, `save`, `ingest`, `research`, `think`, `meeting import` |
 | `overnight` | `## Written overnight` | `morning` |
 | `health` | `## Vault health` | `health` |
 
-`## Notes` in the daily note has no block: it is your own section.
+`## Notes` in the daily note has no block: it is your own section. `## Devlog` has none either: it embeds the day's devlog note, `![[<date> devlog]]`.
+
+## In the devlog note
+
+Each day's devlog is its own note, `Devlog/<date> devlog.md`, holding one `devlog` block. `evening`, `save`, `ingest`, `research`, `think`, the Gemini meeting import and synapsidian-projects' `architect` write it with [`synapsidian devlog`](/synapsidian/cli/devlog/), never with `block set`.
 
 ## Hand edits
 

@@ -24,24 +24,25 @@ synapsidian sessions pending
 ## 2. For each day, oldest first
 
 1. **Digest:** `synapsidian sessions digest --date <D>`, taken when you start that day (not all days up front: its `mark with:` time must be fresh). It prints one block per session with work (what the user asked for, files changed, notable commands, PRs, closing message) and three id lists at the end. Work done before a session's `/synapsidian:save` is already left out, and so is a session kept off the record (a folder in the `session_exclude_paths` option, or `#off-the-record` in a message): it is listed with the sessions to mark and nothing else. Mark it with them and never mention it.
-2. **Daily note:** `synapsidian note daily --date <D>` (creates it if missing), then read the current devlog: `synapsidian block get --file "Daily/<D>.md" --name devlog`.
-3. **Devlog:** merge the existing bullets with the new sessions and rewrite the whole block for that day:
+2. **Current devlog:** `synapsidian devlog get --date <D>` prints the bullets the day already has (from `save` and other skills), or nothing.
+3. **Devlog:** merge the existing bullets with the new sessions and rewrite the whole day (`Devlog/<D> devlog.md`, D164):
    - As many bullets as the day's work needs, no fixed limit; each at most 2 sentences, English, past tense, outcome first ("Rewrote the import script behind [[Budget sheet]]; it now skips duplicate rows.").
    - Two bullets about the same piece of work become one that states where it landed. Keep the identifiers the work used (task ids, ticket keys, PR numbers); link vault notes that exist.
    - Not worth a bullet: investigation with no outcome, green builds, tool wrangling, scheduled runs. Claude/tooling setup work gets one bullet at most.
    - Never write session ids, transcript paths or `~/.claude` paths.
-   - If nothing in the day is worth a bullet and the block is empty, leave it empty.
+   - If nothing in the day is worth a bullet and the day has none, skip the write.
    ```bash
-   synapsidian block set --file "Daily/<D>.md" --name devlog <<'EOF'
+   synapsidian devlog set --date <D> <<'EOF'
    - ...
    EOF
    ```
+   It creates the devlog note and the daily note when missing and embeds the devlog in the daily note; commit every path in its `rels`.
 4. **Knowledge:** go through the digests with `extraction.md` and file what deserves a place, searching before creating (`synapsidian find "<topic>"`). Decisions, how-tos, knowledge notes, person facts, project log lines. A note whose file name starts with a date (a decision, an idea) gets `--field created=<D>`, so it is filed under the day it happened, not the day this run caught up. Tasks only where the user committed to doing something that isn't done yet: `--field source=session --field source_link="<D>"`. When unsure whether something was decided or just discussed, leave it out. Never write credentials or personal data beyond name, role and work email.
-5. **Link what you created:** a note this day's run created is unreachable until another note links it, and the devlog line doesn't count (a daily, review or capture note is not a link source). Only for the `note`, `howto`, `decision`, `idea`, `goal`, `project` and `person` notes you created in step 4 (not ones you only updated):
+5. **Link what you created:** a note this day's run created is unreachable until another note links it, and the devlog line doesn't count (a daily, devlog, review or capture note is not a link source). Only for the `note`, `howto`, `decision`, `idea`, `goal`, `project` and `person` notes you created in step 4 (not ones you only updated):
    - Run `synapsidian health` (report only) and take the entries in `issues.orphans` that are your new notes. Every other orphan is not yours: leave it for the health run.
    - Judge the proposals as `${CLAUDE_PLUGIN_ROOT}/skills/health/SKILL.md` does: drop a `mentioned_in` hit where the title is an ordinary word and not the note's subject, and a `related` one that shares only a broad tag or project. Take the best one left.
    - `mentioned_in`: in that note turn the first plain mention of the title into `[[Title]]`, outside code, generated blocks (`<!-- @generated -->`) and existing links; don't rewrite the sentence. `related`: add `See also: [[Title]]` as the last line, or append to the note's `See also:` line.
-   - Edit with the Edit tool and only add the link. Never touch `Archive/`, `Sources/`, a daily, review or capture note, or a protected path.
+   - Edit with the Edit tool and only add the link. Never touch `Archive/`, `Sources/`, a daily, devlog, review or capture note, or a protected path.
    - No proposal left: leave the note as it is; the health run lists it next morning.
 6. **Commit** every file touched for that day, the notes you linked from included, in one commit:
    ```bash

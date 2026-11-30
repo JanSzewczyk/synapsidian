@@ -35,7 +35,15 @@ In inbox mode, once an item is filed, archive the capture so nothing is deleted:
 
 ## 3. Devlog
 
-`synapsidian note daily` (creates today's note if needed), read the current `devlog` block (`synapsidian block get ... --name devlog`), and write it back with one new bullet for this session per `extraction.md` (skip in inbox mode unless real work was filed).
+Add one bullet for this session to today's devlog per `extraction.md` (skip in inbox mode unless real work was filed):
+
+```bash
+synapsidian devlog add <<'EOF'
+- Fixed rounding in [[Report export]] (ABC-123).
+EOF
+```
+
+It creates the devlog note (and today's daily note) when missing; commit every path in its `rels`.
 
 ## 4. Record and commit
 
