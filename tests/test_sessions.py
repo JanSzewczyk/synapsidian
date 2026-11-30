@@ -243,6 +243,59 @@ def test_closing_message_headings_dont_look_like_sessions(run, vault, setup):
     assert not any(line.startswith(("## Why", "### Details")) for line in out.splitlines())
 
 
+def test_subagent_edits_are_folded_into_their_session(run, vault, setup):
+    """T28: subagents write their own transcripts; their files and commands belong to the parent's day."""
+    sub = setup["projects"] / "p" / "sess-a" / "subagents"
+    write_transcript(
+        sub / "agent-a1.jsonl",
+        [
+            user("2026-10-13T10:01:00Z", "subagent brief", isSidechain=True, cwd="/work/repo/.claude/worktrees/w"),
+            {**tool("2026-10-13T10:02:00Z", "Write", file_path="/work/repo/docs/DESIGN.md"), "isSidechain": True},
+            {**tool("2026-10-13T10:03:00Z", "Bash", command="pytest -q"), "isSidechain": True},
+            {**tool("2026-10-12T09:30:00Z", "Edit", file_path="/work/repo/other-day.md"), "isSidechain": True},
+        ],
+    )
+    (sub / "agent-a1.meta.json").write_text(json.dumps({"agentType": "Explore", "description": "Map the docs"}))
+    write_transcript(sub / "agent-a2.jsonl", [tool("2026-10-12T09:40:00Z", "Edit", file_path="/work/repo/x.md")])
+    _, out = run("sessions", "digest", "--date", "2026-10-13", vault=vault, env=UTC)
+    assert "- docs/DESIGN.md" in out and "- pytest -q" in out
+    assert "subagents: Explore: Map the docs" in out and "agent-a2" not in out  # a2 worked only on the 12th
+    assert "other-day.md" not in out and "subagent brief" not in out
+    assert "project: repo" in out  # the subagent's worktree cwd never replaces the parent's
+
+
+def test_scratch_files_are_not_work_and_custom_titles_win(run, vault, setup, tmp_path):
+    """T28: temp, scratchpad, plan and memory files aren't work; a title the user gave beats Claude's."""
+    plans = tmp_path / "claude" / "plans" / "plan.md"
+    memory = setup["projects"] / "q" / "memory" / "fact.md"
+    write_transcript(
+        setup["projects"] / "q" / "sess-s.jsonl",
+        [
+            tool("2026-10-13T12:00:00Z", "Write", file_path="/private/tmp/claude-1/x/scratchpad/pr-body.md"),
+            tool("2026-10-13T12:01:00Z", "Write", file_path="/tmp/notes.txt"),
+            tool("2026-10-13T12:02:00Z", "Write", file_path=str(plans)),
+            tool("2026-10-13T12:03:00Z", "Write", file_path=str(memory)),
+        ],
+    )
+    write_transcript(
+        setup["projects"] / "q" / "sess-t.jsonl",
+        [
+            {"type": "agent-name", "agentName": "App name"},
+            {"type": "custom-title", "customTitle": "First name too"},
+            {"type": "ai-title", "aiTitle": "Claude's title too"},
+            {"type": "custom-title", "customTitle": "Renamed too"},
+            user("2026-10-13T13:00:00Z", "real work"),
+            tool("2026-10-13T13:01:00Z", "Edit", file_path="/work/repo/a.ts"),
+            tool("2026-10-13T13:02:00Z", "Write", file_path="/work/repo/scratchpad/tmp.md"),
+        ],
+    )
+    env = {**UTC, "CLAUDE_CONFIG_DIR": str(tmp_path / "claude")}
+    _, out = run("sessions", "digest", "--date", "2026-10-13", vault=vault, env=env)
+    assert "no work worth logging (mark too): " in out and "sess-s" in out.split("no work worth logging")[1]
+    assert "pr-body.md" not in out and "notes.txt" not in out and "plan.md" not in out and "fact.md" not in out
+    assert "### Renamed too" in out and "files changed (1):" in out and "- a.ts" in out
+
+
 def test_since_scan_reads_open_sessions_by_timestamp(run, vault, setup):
     env = {**UTC, "SYNAPSIDIAN_PROJECTS_DIR": str(setup["projects"])}
     _, out = run("sessions", "digest", "--since", "2026-10-13 00:00", "--scan", vault=vault, env=env)
