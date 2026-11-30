@@ -15,13 +15,14 @@ own and are folded into the next one.
 
 - `synapsidian devlog get|set|add`: the one way to read and write the devlog; `get --since/--until` reads a range (D164).
 - Note type `devlog`: one note per day, `Devlog/<date> devlog.md`; `setup` creates `Devlog/`.
+- `synapsidian devlog migrate [--dry-run]` moves an older daily note's devlog block into that day's devlog note, its bullets before any the note already had, and leaves `![[<date> devlog]]` in its place. A broken block skips its day. `setup` runs it in a commit of its own (D165).
 
 ### Changed
 
 - The devlog moves out of the daily note into the day's devlog note. `set`/`add` embed `![[<date> devlog]]` under the daily note's `## Devlog` once; the daily template no longer holds a devlog block.
 - `evening`, `save`, `ingest`, `research`, `think` and the Gemini meeting import write through `devlog set`/`add`; `recap`, `review` and `think` read through `devlog get`.
 - A devlog note is a log like a daily note: a link from it doesn't make a note reachable, and `find` ranks it lower.
-- An older daily note's devlog block is no longer read; days before the update show no devlog until it is moved. Re-run `/synapsidian:setup` to refresh `Templates/Daily.md`.
+- An older daily note's devlog block is no longer read. Re-run `/synapsidian:setup` after updating: it moves those blocks into devlog notes and refreshes `Templates/Daily.md`.
 
 ## [0.8.1 synapsidian-work] — 2026-11-30
 
