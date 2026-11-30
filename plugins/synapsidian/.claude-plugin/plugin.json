@@ -33,11 +33,11 @@
       "description": "Claude sessions started in these folders (or matching these glob patterns, e.g. ~/Clients/*) never reach the devlog, the evening run or the stand-up. A single session can also opt out by including #off-the-record in a message. Leave empty to log every session.",
       "required": false
     },
-    "morning_sources": {
+    "morning_skip": {
       "type": "string",
       "multiple": true,
-      "title": "Morning sources",
-      "description": "Sources the morning run reads, read-only, through a connector in the session. Today: mail (unanswered inbox asks become tasks). Empty reads none.",
+      "title": "Morning sources to skip",
+      "description": "The morning run reads every source it can reach, read-only: the calendar and mail through a connector in the session, plus add-on sources (github with synapsidian-projects; jira and slack with synapsidian-work). List the ones it must not read, e.g. mail. Empty reads all of them.",
       "required": false
     }
   }
