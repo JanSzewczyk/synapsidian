@@ -9,6 +9,40 @@ The sections before synapsidian-dock 0.6.0 were reconstructed from git history o
 commits that changed each plugin's version; some versions in between had no release commit of their
 own and are folded into the next one.
 
+## [0.36.0 synapsidian] — 2026-11-30
+
+### Added
+
+- `synapsidian devlog get|set|add`: the one way to read and write the devlog; `get --since/--until` reads a range (D164).
+- Note type `devlog`: one note per day, `Devlog/<date> devlog.md`; `setup` creates `Devlog/`.
+
+### Changed
+
+- The devlog moves out of the daily note into the day's devlog note. `set`/`add` embed `![[<date> devlog]]` under the daily note's `## Devlog` once; the daily template no longer holds a devlog block.
+- `evening`, `save`, `ingest`, `research`, `think` and the Gemini meeting import write through `devlog set`/`add`; `recap`, `review` and `think` read through `devlog get`.
+- A devlog note is a log like a daily note: a link from it doesn't make a note reachable, and `find` ranks it lower.
+- An older daily note's devlog block is no longer read; days before the update show no devlog until it is moved. Re-run `/synapsidian:setup` to refresh `Templates/Daily.md`.
+
+## [0.8.1 synapsidian-work] — 2026-11-30
+
+### Changed
+
+- `standup` reads the devlog through `synapsidian devlog get`.
+- Requires synapsidian ~0.36.0.
+
+## [0.13.4 synapsidian-projects] — 2026-11-30
+
+### Changed
+
+- `architect` adds its devlog bullet through `synapsidian devlog add`.
+- Requires synapsidian ~0.36.0.
+
+## [0.9.1 synapsidian-dock] — 2026-11-30
+
+### Changed
+
+- Requires synapsidian ~0.36.0.
+
 ## [0.9.0 synapsidian-dock] — 2026-11-29
 
 ### Added
