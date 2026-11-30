@@ -19,22 +19,33 @@ already has. `set` with nothing to write on a day without a devlog note creates 
 commit), `changed` and `bullets` (how many the day has now). A devlog block that lost its
 `<!-- @end -->` line is refused (exit 5), as `block` does.
 
-An older daily note's own `@generated:devlog` block is neither read nor changed here.
+  devlog.py migrate [--dry-run]                      move older daily notes' devlog blocks (D165)
+
+An older daily note's own `@generated:devlog` block is not read by `get`. `migrate` moves each
+non-empty one into that day's devlog note (its bullets first, then the bullets the devlog note
+already had that it lacks) and puts `![[<date> devlog]]` where the block was, or only removes
+the block when the daily note already links the devlog. An empty block stays. A day whose block,
+in the daily or the devlog note, lost its `<!-- @end -->` line, or whose devlog name is taken by
+a note elsewhere, is skipped and listed in `skipped`. `migrate` prints `rels` (every file
+changed, to commit), `days` (per day: `moved`, `kept`, `bullets`) and `skipped`; `--dry-run`
+writes nothing and prints the same. Running it again changes nothing. `synapsidian setup apply`
+runs it too.
 """
 
 from __future__ import annotations
 
 import argparse
+import contextlib
 import datetime as dt
 import json
 import sys
 from pathlib import Path
 from typing import Any
 
-from block import BrokenBlock, read_block, replace_block
+from block import BrokenBlock, block_re, read_block, replace_block
 from note import build_meta, write_new
-from synapsidianlib import config, gitops, schema
-from synapsidianlib.blocks import END
+from synapsidianlib import config, gitops, schema, vault
+from synapsidianlib.blocks import END, broken
 from synapsidianlib.credentials import secret_problems
 from synapsidianlib.sections import append_to_section
 
@@ -129,11 +140,82 @@ def with_block(text: str, content: str) -> str:
         return replace_block(f"{text.rstrip(chr(10))}\n\n<!-- @generated:{NAME} -->\n{END}\n", NAME, content)
 
 
+def links(devlog_name: str, text: str) -> bool:
+    return f"[[{devlog_name}]]" in text or f"[[{devlog_name}|" in text
+
+
 def embed(devlog_name: str, text: str) -> str:
     """The daily note with `![[<devlog>]]` at the end of `## Devlog`, unless it links the devlog already."""
-    if f"[[{devlog_name}]]" in text or f"[[{devlog_name}|" in text:
+    if links(devlog_name, text):
         return text
     return append_to_section(text, SECTION, f"![[{devlog_name}]]\n", SECTION_BEFORE)
+
+
+def migrate(vault_root: Path, s: schema.Schema, state: Path, *, dry_run: bool = False) -> dict[str, Any]:
+    """Move every non-empty devlog block of a daily note into that day's devlog note (D165).
+
+    Never exits: `setup apply` calls it. One `notes.lock` for the whole run, as `set` and `add` take.
+    """
+    folder = vault_root / s.types["daily"].folder
+    rels: list[str] = []
+    days: list[dict[str, Any]] = []
+    skipped: list[dict[str, str]] = []
+    lock = contextlib.nullcontext() if dry_run else gitops.vault_lock(state, name="notes.lock")
+    with lock:
+        for daily in sorted(folder.glob("*.md")) if folder.is_dir() else []:
+            day = schema.as_date(daily.stem)
+            if day is None or day.isoformat() != daily.stem:
+                continue
+            day_rel = vault.rel_path(vault_root, daily)
+            text = daily.read_text(encoding="utf-8")
+            if NAME in broken(text):
+                skipped.append({"rel": day_rel, "why": f"its devlog block has lost its `{END}` line"})
+                continue
+            match = block_re(NAME).search(text)
+            if match is None or not bullets(match.group(4)):
+                continue
+            rel = devlog_rel(s, day)
+            target = vault_root / rel
+            current = ""
+            if target.exists():
+                note = target.read_text(encoding="utf-8")
+                if NAME in broken(note):
+                    skipped.append({"rel": rel, "why": f"its devlog block has lost its `{END}` line"})
+                    continue
+                with contextlib.suppress(KeyError):
+                    current = read_block(note, NAME).strip("\n")
+            elif (same := vault.find_by_stem(vault_root, target.stem)) is not None:
+                skipped.append({"rel": day_rel, "why": f"{vault.rel_path(vault_root, same)} already has the name"})
+                continue
+            old = bullets(match.group(4))
+            seen = set(old)
+            kept = [line for line in bullets(current) if line not in seen]
+            body = "\n".join([*old, *kept])
+            devlog_changes = not target.exists() or current != body
+            # The block goes, with its line break; the embed takes its place under `## Devlog`.
+            end = match.end() + 1 if text[match.end() : match.end() + 1] == "\n" else match.end()
+            rest = text[: match.start()] + text[end:]
+            name = target.stem
+            after = rest if links(name, rest) else text[: match.start()] + f"![[{name}]]\n" + text[end:]
+            if not dry_run:
+                target, _ = ensure_note(vault_root, s, NAME, day, rel)
+                note = target.read_text(encoding="utf-8")
+                updated = with_block(note, body)
+                if updated != note:
+                    target.write_text(updated, encoding="utf-8")
+                daily.write_text(after, encoding="utf-8")
+            rels += [rel, day_rel] if devlog_changes else [day_rel]
+            days.append(
+                {
+                    "date": day.isoformat(),
+                    "daily": day_rel,
+                    "devlog": rel,
+                    "moved": len(old),
+                    "kept": len(kept),
+                    "bullets": len(old) + len(kept),
+                }
+            )
+    return {"ok": True, "dry_run": dry_run, "rels": rels, "days": days, "skipped": skipped}
 
 
 def cmd_write(args: argparse.Namespace, vault_root: Path, s: schema.Schema) -> dict[str, Any]:
@@ -190,7 +272,8 @@ def cmd_write(args: argparse.Namespace, vault_root: Path, s: schema.Schema) -> d
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("cmd", choices=["get", "set", "add"])
+    parser.add_argument("cmd", choices=["get", "set", "add", "migrate"])
+    parser.add_argument("--dry-run", action="store_true", help="migrate: write nothing, print what would change")
     parser.add_argument("--vault")
     parser.add_argument("--date", help="the day (default: today)")
     parser.add_argument("--since", help="get: the first day of a range")
@@ -198,6 +281,10 @@ def main() -> None:
     args = parser.parse_args()
     if args.cmd != "get" and (args.since or args.until):
         parser.error("--since and --until are for get")
+    if args.cmd == "migrate" and args.date:
+        parser.error("migrate takes no --date")
+    if args.cmd != "migrate" and args.dry_run:
+        parser.error("--dry-run is for migrate")
 
     vault_root = config.write_vault(args.vault)
     if vault_root is None or not vault_root.is_dir():
@@ -211,6 +298,9 @@ def main() -> None:
 
     if args.cmd == "get":
         cmd_get(args, vault_root, s)
+        return
+    if args.cmd == "migrate":
+        print(json.dumps(migrate(vault_root, s, config.state_dir(vault_root), dry_run=args.dry_run)))
         return
     print(json.dumps(cmd_write(args, vault_root, s)))
 

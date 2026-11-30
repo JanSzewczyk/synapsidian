@@ -22,7 +22,9 @@ appends the empty `## Rules` section to an About note that predates it (D94) and
 Bases it turns a top-level `file.inFolder("<type folder>")` filter into "this type, outside
 Archive/", so notes filed in project folders show up too (D102); nothing else in a Base changes.
 It moves notes from a folder their type no longer uses to the one the schema gives them
-(D106, `refiled`), in a commit of its own, as for the task ids.
+(D106, `refiled`), in a commit of its own, as for the task ids. It moves an older daily
+note's non-empty `@generated:devlog` block into that day's devlog note, as `devlog migrate` does
+(D165, `devlog`), in a commit of its own too.
 `extension` copies DIR (extension.yaml, schema.yaml, templates/, bases/) to
 `<vault>/.synapsidian/extensions/<name>/`, then runs `apply` so the new folders, Bases views and
 property types exist; both go into one commit (D90).
@@ -50,6 +52,7 @@ from urllib.parse import quote
 
 import yaml
 
+import devlog
 import sessions
 from synapsidianlib import config, frontmatter, gitops, obsidian_templates, schema, taskids, vault
 from synapsidianlib.about import split_rules
@@ -928,6 +931,7 @@ def cmd_apply(
     name, email, baseline = prepare_repo(vault_root, name, email, data_dir)
     task_ids = migrate_task_ids(vault_root, data_dir)
     refiled = refile_notes(vault_root, data_dir)
+    devlog_moved = migrate_devlog(vault_root, data_dir)
     changes = Changes(vault_root)
     s = schema.load(vault_root)
 
@@ -1003,6 +1007,7 @@ def cmd_apply(
         "core_templates_off": core_plugins.get("templates") is False,  # takes effect once Obsidian reloads
         "task_ids": task_ids,
         "refiled": refiled,
+        "devlog": devlog_moved,
         "commit": sha,
         "git_author": f"{name} <{email}>",
     }
@@ -1043,6 +1048,25 @@ def refile_notes(vault_root: Path, data_dir: Path) -> dict[str, Any] | None:
         paths = [p for m in moved for p in (m["from"], m["to"])]
         sha = gitops.commit(vault_root, paths, "synapsidian(setup): file notes into their folders").sha
     return {"moved": moved, "skipped": skipped, "commit": sha}
+
+
+def migrate_devlog(vault_root: Path, data_dir: Path) -> dict[str, Any] | None:
+    """Move older daily notes' devlog blocks into Devlog notes (D165) in a commit of its own;
+    None when there was nothing to move or skip."""
+    s = schema.load(vault_root)
+    if devlog.NAME not in s.types or "daily" not in s.types:
+        return None
+    state = config.state_dir(vault_root, str(data_dir))
+    result = devlog.migrate(vault_root, s, state)
+    if not (result["rels"] or result["skipped"]):
+        return None
+    sha = None
+    if result["rels"]:
+        with gitops.vault_lock(state):
+            sha = gitops.commit(
+                vault_root, result["rels"], "synapsidian(setup): move devlog blocks into Devlog notes"
+            ).sha
+    return {"days": result["days"], "skipped": result["skipped"], "commit": sha}
 
 
 def migrate_task_ids(vault_root: Path, data_dir: Path) -> dict[str, Any] | None:

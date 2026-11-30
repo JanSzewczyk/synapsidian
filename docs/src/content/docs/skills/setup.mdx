@@ -43,7 +43,7 @@ Run it in a **new** session after installing the plugin: a new plugin's hooks lo
 
    Then it makes the vault a git repository and commits what it created. Settings you already changed are kept and listed. A later run rewrites a generated template only while it is as synapsidian wrote it; one you edited stays. If the core **Templates** plugin points at a folder holding `Templates/Generated/`, it would paste the templates as raw JavaScript (D118), so it is turned off, or you choose to move your own templates.
 
-   It also runs migrations from older versions: `ZAD-n` task ids become `Tn`, and person and goal notes get their missing views (on your yes).
+   It also runs migrations from older versions: `ZAD-n` task ids become `Tn`, the devlog block of older daily notes moves to its `Devlog/<date> devlog` note ([`devlog migrate`](/synapsidian/cli/devlog/#migrate)), and person and goal notes get their missing views (on your yes).
 
 4. **About you, in your words.** `About.md` has sections you write yourself: `## Who I am`, `## Current focus`, `## How I work`, plus one per add-on that declares any. The interview asks about the empty ones, each with a Skip, and asks again next time. See [About.md](/synapsidian/configuration/about/).
 
