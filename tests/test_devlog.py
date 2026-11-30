@@ -82,3 +82,82 @@ def test_a_block_deleted_by_hand_comes_back(run, vault):
     note.write_text(f"---\ntype: devlog\ncreated: {DAY}\ndate: {DAY}\n---\nmy own words\n")
     run("devlog", "add", "--date", DAY, vault=vault, stdin="- y\n")
     assert note.read_text().endswith("my own words\n\n<!-- @generated:devlog -->\n- y\n<!-- @end -->\n")
+
+
+HEAD = f"---\ntype: daily\ncreated: {DAY}\ndate: {DAY}\n---\n"
+
+
+def old_daily(vault, day=DAY, block="- earlier\n- shared\n", tail=""):
+    (vault / "Daily").mkdir(exist_ok=True)
+    head = HEAD.replace(DAY, day)
+    devlog = f"## Devlog\n<!-- @generated:devlog -->\n{block}<!-- @end -->\n{tail}"
+    text = f"{head}## Notes\nmine\n\n{devlog}\n## Written overnight\n"
+    (vault / f"Daily/{day}.md").write_text(text)
+    return text
+
+
+def test_migrate_merges_into_the_devlog_note_and_embeds_in_place(run, vault):
+    run("devlog", "add", "--date", DAY, vault=vault, stdin="- shared\n- later\n")
+    old_daily(vault)
+    code, out = run("devlog", "migrate", vault=vault)
+    assert code == 0 and out["rels"] == [DEVLOG, DAILY] and out["skipped"] == []
+    assert out["days"] == [{"date": DAY, "daily": DAILY, "devlog": DEVLOG, "moved": 2, "kept": 1, "bullets": 3}]
+    assert run("devlog", "get", "--date", DAY, vault=vault)[1] == "- earlier\n- shared\n- later"
+    daily = (vault / DAILY).read_text()
+    assert "@generated:devlog" not in daily
+    assert daily == f"{HEAD}## Notes\nmine\n\n## Devlog\n![[{DAY} devlog]]\n\n## Written overnight\n"
+
+
+def test_migrate_removes_the_block_when_the_daily_note_embeds_the_devlog(run, vault):
+    old_daily(vault, tail=f"![[{DAY} devlog]]\n")
+    _, out = run("devlog", "migrate", vault=vault)
+    assert out["days"][0]["moved"] == 2
+    daily = (vault / DAILY).read_text()
+    assert daily.count(f"[[{DAY} devlog]]") == 1 and "@generated:devlog" not in daily
+    assert "## Devlog\n![[" in daily
+
+
+def test_migrate_leaves_an_empty_block_alone(run, vault):
+    text = old_daily(vault, block="")
+    _, out = run("devlog", "migrate", vault=vault)
+    assert out == {"ok": True, "dry_run": False, "rels": [], "days": [], "skipped": []}
+    assert (vault / DAILY).read_text() == text and not (vault / "Devlog").exists()
+
+
+def test_migrate_twice_changes_nothing_and_dry_run_writes_nothing(run, vault):
+    text = old_daily(vault)
+    _, dry = run("devlog", "migrate", "--dry-run", vault=vault)
+    assert dry["dry_run"] is True and dry["rels"] == [DEVLOG, DAILY] and dry["days"][0]["moved"] == 2
+    assert (vault / DAILY).read_text() == text and not (vault / DEVLOG).exists()
+    _, first = run("devlog", "migrate", vault=vault)
+    assert first["rels"] == dry["rels"] and first["days"] == dry["days"]
+    before = {p: p.read_text() for p in (vault / DAILY, vault / DEVLOG)}
+    _, second = run("devlog", "migrate", vault=vault)
+    assert second["rels"] == [] and second["days"] == []
+    assert {p: p.read_text() for p in before} == before
+
+
+def test_migrate_skips_a_broken_block_and_moves_the_other_days(run, vault):
+    old_daily(vault)
+    broken = HEAD + "## Devlog\n<!-- @generated:devlog -->\n- lost end\n\n## Written overnight\n"
+    (vault / "Daily/2026-10-12.md").write_text(broken)
+    code, out = run("devlog", "migrate", vault=vault)
+    assert code == 0 and out["rels"] == [DEVLOG, DAILY]
+    assert [s["rel"] for s in out["skipped"]] == ["Daily/2026-10-12.md"]
+    assert (vault / "Daily/2026-10-12.md").read_text() == broken
+    assert not (vault / "Devlog/2026-10-12 devlog.md").exists()
+
+
+def test_migrate_skips_a_day_whose_devlog_note_is_broken(run, vault):
+    run("devlog", "add", "--date", DAY, vault=vault, stdin="- x\n")
+    note = vault / DEVLOG
+    note.write_text(note.read_text().replace("<!-- @end -->\n", ""))
+    text = old_daily(vault)
+    _, out = run("devlog", "migrate", vault=vault)
+    assert out["rels"] == [] and out["skipped"][0]["rel"] == DEVLOG
+    assert (vault / DAILY).read_text() == text
+
+
+def test_migrate_takes_no_date(run, vault):
+    assert run("devlog", "migrate", "--date", DAY, vault=vault)[0] == 2
+    assert run("devlog", "get", "--dry-run", vault=vault)[0] == 2

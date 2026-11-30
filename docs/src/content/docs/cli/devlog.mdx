@@ -8,6 +8,7 @@ synapsidian devlog get [--date YYYY-MM-DD]
 synapsidian devlog get --since YYYY-MM-DD [--until YYYY-MM-DD]
 synapsidian devlog set [--date YYYY-MM-DD] < bullets.md
 synapsidian devlog add [--date YYYY-MM-DD] < bullet.md
+synapsidian devlog migrate [--dry-run]
 ```
 
 Each day's devlog is its own note, `Devlog/<date> devlog.md`, holding one `devlog` [generated block](/synapsidian/concepts/generated-blocks/). Every skill that writes or reads the devlog goes through this command, so none of them names the file. `--date` defaults to today.
@@ -37,7 +38,23 @@ They print one JSON object:
 
 `--date` prints the day's bullets, or nothing when the day has no devlog note. `--since` (with `--until`, default today) prints `## <date>` and the bullets of each day in the range that has any. `recap`, `review`, `think` and synapsidian-work's `standup` read the devlog this way.
 
-The `devlog` block an older daily note holds is not read; those days have no devlog until it is moved to a devlog note.
+The `devlog` block an older daily note holds is not read; `migrate` moves it to a devlog note.
+
+## migrate
+
+Moves the devlog of daily notes written before the devlog got its own note (D165). For each `Daily/<date>.md` whose `@generated:devlog` block has bullets:
+
+- its bullets go into `Devlog/<date> devlog.md`, first, followed by the bullets that note already had and the block lacks (a bullet in both is kept once);
+- the block is removed from the daily note and `![[<date> devlog]]` takes its place under `## Devlog`, unless the daily note already links the devlog.
+
+An empty block is left as it is. A day whose block, in the daily note or the devlog note, has lost its `<!-- @end -->` line, or whose `<date> devlog` name is taken by a note elsewhere, is skipped and listed. Run it again after fixing them; days already moved don't change. `--dry-run` prints the same without writing. It writes nothing to git: commit the `rels` it prints, as for `set`. [`setup`](/synapsidian/skills/setup/) runs it and commits the result on its own, so updating synapsidian and running `/synapsidian:setup` is enough.
+
+| Key | Means |
+| --- | --- |
+| `rels` | every file changed; commit them all |
+| `days` | one entry per day moved: `date`, `daily`, `devlog`, `moved` (bullets from the daily note), `kept` (bullets the devlog note had besides), `bullets` |
+| `skipped` | `rel` and `why` of each note left alone |
+| `dry_run` | whether anything was written |
 
 ## Exit codes
 

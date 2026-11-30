@@ -159,7 +159,7 @@ Because the manifests have a `version`, installed plugins are copies in `~/.clau
 claude plugin marketplace update synapsidian && claude plugin update synapsidian@synapsidian
 ```
 
-Do the same for `synapsidian-work@synapsidian`, then restart. For a one-off session without installing:
+Do the same for `synapsidian-work@synapsidian`, then restart. After an update, run `/synapsidian:setup` once: it migrates what older versions left in the vault (for example the devlog block of older daily notes, moved to `Devlog/`). For a one-off session without installing:
 
 ```bash
 claude --plugin-dir plugins/synapsidian --plugin-dir plugins/synapsidian-work

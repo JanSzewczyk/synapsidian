@@ -64,6 +64,8 @@ Person and goal notes made before synapsidian 0.30.0 have no views of their meet
 
 Tasks from older versions with `ZAD-n` ids become `Tn` (id, file name and every link to the file, one commit of their own). When `task_ids` isn't null, list what was renamed, any `skipped` task with its reason, and the `mentions_left`: plain-text `ZAD-n` synapsidian left alone because it can't tell its own task from another tool's (a Notion card); offer to change the ones the user says are vault tasks.
 
+Daily notes from before D164 hold the devlog in their own `@generated:devlog` block; `apply` moves each non-empty one into that day's `Devlog/<date> devlog.md` (one commit of its own, as `synapsidian devlog migrate` does). When `devlog` isn't null, say how many days moved, and list each `skipped` note with its `why`: the user fixes it (puts the `<!-- @end -->` line back, or renames the clashing note), then runs setup again.
+
 ### 3b. About you
 
 `About.md` also holds sections the user writes in their own words (`## Who I am`, `## Current focus`, `## How I work`, and one per add-on that declares any). Run the interview of `${CLAUDE_PLUGIN_ROOT}/references/about-interview.md` with `--owner synapsidian`: it asks about the core's empty sections and any core field still empty (set with `note set`), each with a Skip, and commits as `--skill setup`. `apply` already added the empty headings of every installed add-on's sections (`updated` lists `About.md`); each add-on's own setup asks about those. With `check` as the argument, skip this step. In the report, list the sections filled and the migration of an old `working_hours` field into `## How I work` (`apply` does it when synapsidian-work isn't installed; mention it when `About.md` is in `updated`).

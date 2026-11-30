@@ -247,6 +247,29 @@ def test_apply_renames_legacy_task_ids_and_every_link_in_one_commit(run, tmp_pat
     assert code == 0 and again["task_ids"] is None
 
 
+def test_apply_moves_old_devlog_blocks_into_devlog_notes_in_a_commit_of_their_own(run, tmp_path):
+    vault = tmp_path / "Synapsidian"
+    (vault / "Daily").mkdir(parents=True)
+    daily = vault / "Daily" / "2026-10-14.md"
+    daily.write_text(
+        "---\ntype: daily\ncreated: 2026-10-14\ndate: 2026-10-14\n---\n"
+        "## Devlog\n<!-- @generated:devlog -->\n- Shipped it\n<!-- @end -->\n\n## Written overnight\n"
+    )
+
+    code, result = run("setup", "apply", "--vault", str(vault), "--name", "N", "--email", "e@x")
+
+    assert code == 0 and result["devlog"]["skipped"] == []
+    assert [d["moved"] for d in result["devlog"]["days"]] == [1]
+    assert "## Devlog\n![[2026-10-14 devlog]]\n" in daily.read_text()
+    assert "- Shipped it\n" in (vault / "Devlog" / "2026-10-14 devlog.md").read_text()
+    moved = git_out(vault, "log", "--format=%H", "--grep", "move devlog blocks").strip()
+    assert moved == result["devlog"]["commit"]
+    assert git_out(vault, "status", "--porcelain") == ""
+
+    code, again = run("setup", "apply", "--vault", str(vault))
+    assert code == 0 and again["devlog"] is None
+
+
 def test_task_rename_keeps_generated_blocks_unedited(run, tmp_path):
     vault = tmp_path / "Synapsidian"
     (vault / "Tasks").mkdir(parents=True)
