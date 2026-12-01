@@ -1,18 +1,18 @@
-# Morning sources (D162, D167)
+# Morning sources (D162, D167, D169)
 
 A **source** is an external system the morning run reads, turns into brief lines and, for some
 sources, tasks. The core's sources come through a connector in the session (an MCP server); scripts
 can't see connectors, so the skill detects and reads them, and scripts only file and dedup. An
-add-on brings its own sources through its morning hook (synapsidian-projects: `github`;
-synapsidian-work: `jira`, `slack`). Add-on skills read this file with `synapsidian ref sources`.
+add-on brings its own sources through its morning hook; the core knows none of their names (D90,
+D169). Add-on skills read this file with `synapsidian ref sources`.
 
 ## Automatic, with an opt-out
 
 - Every source the run can reach is read: a core source when a connector for it is in the session,
   an add-on source when the add-on is installed and its own conditions hold.
 - Option `morning_skip`, a list (a JSON array, or values separated by commas or newlines), names the
-  sources the run must not read: `calendar`, `mail`, or an add-on's source (`github`, `jira`,
-  `slack`). Empty, or still reading `${user_config...}`: nothing is skipped.
+  sources the run must not read: `calendar`, `mail`, or a source an add-on's hook
+  names. Empty, or still reading `${user_config...}`: nothing is skipped.
 - The run states both before an add-on's steps run: `sources skip: <values>` (or `none`) and
   `sources on: <core sources it will read>` (or `none`). An add-on's printed hook maps them to its
   own steps; the core knows no add-on argument names (D90).
@@ -21,7 +21,7 @@ synapsidian-work: `jira`, `slack`). Add-on skills read this file with `synapsidi
 ## The `sources:` line
 
 The run ends its report with one line naming every source and how it went, and writes the same line,
-in italics, as the last line of the `brief` block: `sources: calendar ✓ · mail ✓ · github ✓ (3 repos) · jira – no add-on`.
+in italics, as the last line of the `brief` block: `sources: calendar ✓ · mail – no connector`.
 
 | Entry | Means |
 | --- | --- |
@@ -29,7 +29,6 @@ in italics, as the last line of the `brief` block: `sources: calendar ✓ · mai
 | `<source> off` | listed in `morning_skip` |
 | `<source> – no connector` | a core source with no connector for it in this session |
 | `<source> – <reason>` | an add-on's own reason, from its hook (`gh not signed in`, `no project repositories`) |
-| `<add-on sources> – no add-on` | `github` without synapsidian-projects; `jira`, `slack` without synapsidian-work |
 | `<source> – failed` | it was reached but the read failed; the report says why |
 
 The line is how a user checks what a scheduled run can actually reach: the scheduled session's
@@ -94,7 +93,7 @@ For every source that files asks, core's and an add-on's alike.
 7. prep for tomorrow's meetings.
 
 A source with informational lines rather than asks gets its own section, `**<Source label>**`,
-after the add-on sections (`**Pull requests**`, `**Jira**`) and before **Coming up**.
+after the add-on sections and before **Coming up**.
 
 **One item, one place:** a task beats the message about it. A task filed this run that is also
 overdue or due today appears once, in its task place. A message about something an existing task
@@ -135,7 +134,8 @@ in its printed hook reference, and skips its own read; with the source off, it r
 add-ons hand over the same way: synapsidian-work leaves pull requests to synapsidian-projects when
 both print morning steps. The core knows no add-on argument names (D90).
 
-Each add-on's hook says what its `sources:` entries are; the run puts them after the core's.
+Each add-on's hook says what its `sources:` entries are; the run puts them after the core's. An
+add-on that isn't installed adds nothing: the line names only sources the run could read (D169).
 
 An add-on version whose hook doesn't know the statement reads the source too: dedup by
 `source_link` stops a second task, and one item, one place drops a second Needs attention line.

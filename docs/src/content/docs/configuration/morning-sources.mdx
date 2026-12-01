@@ -23,10 +23,10 @@ List it in the core's [`morning_skip`](/synapsidian/configuration/options/#morni
 
 ## The `sources:` line
 
-Each brief ends with one line, also the last line of the run's reply:
+Each brief ends with one line, also the last line of the run's reply. It names only the sources the run can read: the core's, and those of the add-ons that are installed (here synapsidian-projects' `github`):
 
 ```markdown
-*sources: calendar ✓ · mail ✓ · github ✓ (3 repos) · jira – no add-on · slack – no add-on*
+*sources: calendar ✓ · mail ✓ · github ✓ (3 repos)*
 ```
 
 | Entry | Means |
@@ -34,7 +34,6 @@ Each brief ends with one line, also the last line of the run's reply:
 | `✓` | read this run |
 | `off` | listed in `morning_skip` |
 | `– no connector` | no connector for it in the session that ran the brief |
-| `– no add-on` | the add-on that reads it isn't installed |
 | `– gh not signed in`, `– no project repositories`, … | the add-on's own reason |
 | `– failed` | reached, but the read failed; the report says why |
 

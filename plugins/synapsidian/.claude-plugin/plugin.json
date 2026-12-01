@@ -2,7 +2,7 @@
   "$schema": "https://www.schemastore.org/claude-code-plugin-manifest.json",
   "name": "synapsidian",
   "displayName": "Synapsidian",
-  "version": "0.37.0",
+  "version": "0.37.1",
   "description": "Second brain in an Obsidian vault: daily notes and briefs, tasks, meetings, saving from conversations, ingesting articles, videos and documents, research, thinking tools, search and reviews. Every change is a git commit in the vault. Projects come with the synapsidian-projects add-on, work features with synapsidian-work.",
   "author": {
     "name": "Szum Tech Team",
@@ -37,7 +37,7 @@
       "type": "string",
       "multiple": true,
       "title": "Morning sources to skip",
-      "description": "The morning run reads every source it can reach, read-only: the calendar and mail through a connector in the session, plus add-on sources (github with synapsidian-projects; jira and slack with synapsidian-work). List the ones it must not read, e.g. mail. Empty reads all of them.",
+      "description": "The morning run reads every source it can reach, read-only: the calendar and mail through a connector in the session, plus the sources of each installed add-on. List the ones it must not read, e.g. mail. Empty reads all of them.",
       "required": false
     }
   }

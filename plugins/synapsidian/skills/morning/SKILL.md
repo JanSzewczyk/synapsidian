@@ -1,6 +1,6 @@
 ---
 name: morning
-description: Morning run - fills today's daily note with the brief (what needs attention, what got done, what's coming up), the agenda with meeting-note skeletons and the evening run's output; mail asks filed as tasks; with add-ons also GitHub, Jira and Slack. Use for the morning brief or today's plan ("morning brief", "poranny brief", "co mnie dziś czeka") or when the scheduled run fires.
+description: Morning run - fills today's daily note with the brief (what needs attention, what got done, what's coming up), the agenda with meeting-note skeletons and the evening run's output; mail asks filed as tasks; with add-ons also their sources. Use for the morning brief or today's plan ("morning brief", "poranny brief", "co mnie dziś czeka") or when the scheduled run fires.
 allowed-tools: Bash(synapsidian *) Bash(command -v synapsidian-work) Bash(synapsidian-work hook *) Bash(command -v synapsidian-projects) Bash(synapsidian-projects hook *) Bash(synapsidian-projects repo-brief *) Read Grep Glob
 ---
 
@@ -61,9 +61,9 @@ Replace three generated blocks of `Daily/<today>.md` with `synapsidian block set
 4. `**Still true?**`: one line per fact from `query stale`: `[[Note]]: <the fact, shortened> (as of <date>)`. The user answers when they like: a changed fact goes in through `/synapsidian:save` with a new date, an unchanged one gets its stamp moved to today. Never change a fact here.
 5. `**From the archive**`: the note from `query resurface`, one line: `[[Note]]: <its summary>` (unchanged since <date>). A reminder of what the user once knew, nothing to do; leave it out when the query returns nothing.
 
-6. The `sources:` line, in italics, as the block's last line: every core source, then each add-on's entries as its hook gives them, then `github – no add-on` without synapsidian-projects and `jira – no add-on · slack – no add-on` without synapsidian-work (`sources.md` lists the entries).
+6. The `sources:` line, in italics, as the block's last line: every core source, then each installed add-on's entries as its hook gives them (`sources.md` lists the entries). A source whose add-on isn't installed is not on the line.
 
-Add-on sections (`**Pull requests**`, `**Jira**`, synapsidian-projects' `**Projects**`) go between Done and Coming up, as their steps say.
+Add-on sections go between Done and Coming up, as their steps say.
 
 One item, one place: a task beats any message about the same thing (a task filed this run that is overdue or due today appears once, in its task place), the same message read by two plugins is listed once, and a task about following up with someone beats their `follow_up`.
 
