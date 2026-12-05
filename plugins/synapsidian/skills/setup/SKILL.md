@@ -128,7 +128,7 @@ Hooks of a freshly installed plugin load only in a new session, so run this once
 synapsidian setup selftest
 ```
 
-It feeds a fake SessionEnd to the hook against a throwaway vault (the real queue stays clean), reads the row back through uv, and runs the SessionStart brief on the real vault. Show each check; on a failure, give its `detail` and the fix (usually uv or `jq`/`python3` missing).
+It feeds a fake SessionEnd to the hook against a throwaway vault (the real queue stays clean), reads the row back through uv, runs the Stop hook that tracks tasks, and runs the SessionStart brief on the real vault. Show each check; on a failure, give its `detail` and the fix (usually uv or `jq`/`python3` missing).
 
 ## 8. Report
 
