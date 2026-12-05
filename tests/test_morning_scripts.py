@@ -275,5 +275,5 @@ def test_bin_synapsidian_knows_every_script():
     root = Path(__file__).resolve().parents[1] / "plugins" / "synapsidian"
     listed = subprocess.run([str(root / "bin" / "synapsidian"), "help"], capture_output=True, text=True).stderr
     for script in sorted(p.stem for p in (root / "scripts").glob("*.py")):
-        if script not in ("approve", "capture"):  # hook-only
+        if script not in ("approve", "capture", "tasklog"):  # hook-only, or run through `sessions`
             assert script in listed, script
