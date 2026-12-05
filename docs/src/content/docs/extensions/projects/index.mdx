@@ -103,10 +103,10 @@ With the add-on installed, [`/synapsidian:morning`](/synapsidian/skills/morning/
 | Issues | assigned to you (filed as tasks, `source: github`, at most 5 a run), opened by others since the last run, labelled as bugs or priorities, stale for 90 days, and mentions of you you haven't answered |
 | CI | the latest run of each workflow on the default branch; a failing one goes to **Needs attention** |
 | Releases | new ones since the last run, and commits since the latest |
-| Security | open Dependabot, code scanning and secret scanning alerts; critical and high ones go to **Needs attention** |
+| Security | open Dependabot, code scanning and secret scanning alerts, and code quality findings where the API serves them; with a critical or high alert or a leaked secret, the whole breakdown goes to **Needs attention** |
 | Discussions, milestones | discussions with no answer; GitHub milestones due within 14 days or overdue |
 
-They go into a **Projects** section, one group per repository, and pull requests are never filed as tasks (D96). Without `gh`, or signed out, the `sources:` line says so and the brief goes on. [`project status`](/synapsidian/extensions/projects/project/) shows the same for one project. With synapsidian-work installed too, its brief leaves pull requests to this add-on.
+The brief points at what is worth a look instead of listing data (D171): a project appears in the **Projects** section only when it has something to look at, such as lesser security alerts, alerts that can't be read (Dependabot or code scanning off), pull requests waiting on you, ready or stuck, open dependency bot PRs, new or flagged issues, unanswered discussions or a milestone due soon. Releases and counts of quiet things stay out. `repo-brief` picks and counts these; the model only words them. Pull requests are never filed as tasks (D96). Without `gh`, or signed out, the `sources:` line says so and the brief goes on. [`project status`](/synapsidian/extensions/projects/project/) shows the same for one project. With synapsidian-work installed too, its brief leaves pull requests to this add-on.
 
 ## The `synapsidian-projects` command
 
