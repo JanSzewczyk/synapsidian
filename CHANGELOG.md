@@ -9,6 +9,37 @@ The sections before synapsidian-dock 0.6.0 were reconstructed from git history o
 commits that changed each plugin's version; some versions in between had no release commit of their
 own and are folded into the next one.
 
+## [0.38.0 synapsidian] — 2026-12-05
+
+### Added
+
+- Tasks follow your sessions: after each turn a `Stop` hook moves a task the session works on to `doing` and logs the session and its pull requests. A session names its task by a title or branch with `Tn`, a `[[Tn …]]` link, or a first `/command Tn` (D170).
+- The daily note gets a **Tasks** block: done, looks done, started, in progress (with their sessions) and added. `synapsidian sessions tasks` prints it.
+- The evening run writes each worked task's Log through a Haiku subagent, closes a task only on clear evidence and marks other delivered work `looks done`.
+- Session digests name their tasks on a `tasks:` line.
+
+### Changed
+
+- `setup selftest` also checks the task-tracking hook; start a new session after updating so the hook loads.
+
+## [0.9.1 synapsidian-work] — 2026-12-05
+
+### Changed
+
+- Requires synapsidian ~0.38.0.
+
+## [0.14.1 synapsidian-projects] — 2026-12-05
+
+### Changed
+
+- Requires synapsidian ~0.38.0.
+
+## [0.9.3 synapsidian-dock] — 2026-12-05
+
+### Changed
+
+- Requires synapsidian ~0.38.0.
+
 ## [0.37.1 synapsidian] — 2026-11-30
 
 ### Fixed
