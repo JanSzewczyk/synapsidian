@@ -10,6 +10,8 @@ synapsidian sessions digest --since "YYYY-MM-DD HH:MM" --scan
 synapsidian sessions mark --date YYYY-MM-DD [--until TIMESTAMP] ID…
 synapsidian sessions memory
 synapsidian sessions memory-mark PATH=HASH…
+synapsidian sessions track
+synapsidian sessions tasks [--date YYYY-MM-DD] [--write]
 ```
 
 It summarises nothing. It pulls the raw traces out of session transcripts (what you asked for, files changed, notable commands, pull requests, the closing message), so a skill never loads a whole transcript.
@@ -22,12 +24,15 @@ It summarises nothing. It pulls the raw traces out of session transcripts (what 
 | `mark` | records each (session, day) as logged up to a time, by default now |
 | `memory` | Claude Code's auto-memory files changed since they were last marked (D136) |
 | `memory-mark` | records those versions as read |
+| `track` | the [`Stop` hook](/synapsidian/concepts/session-hooks/#task-tracking): reads the hook input on stdin and updates the session's tasks |
+| `tasks` | what happened to tasks on a day; `--write` puts it in the daily note |
 
 ## What a digest holds
 
 Each session with work gets one block, headed by its title: the last name you gave it (`custom-title`), else Claude Code's own (`ai-title`), else the desktop app's agent name, else the start of its id.
 
 - **Subagents:** the files and notable commands of the session's subagents (`<session>/subagents/agent-*.jsonl`), inside the same day or window, are added to the session's lists, and a `subagents:` line names each one by type and description. Their prompts and replies are left out; the folder, branch and privacy are the session's.
+- **Tasks:** a `tasks:` line names the tasks the session works on, by the [signals](/synapsidian/concepts/session-hooks/#task-tracking) the `Stop` hook uses.
 - **Scratch files** are never listed and never make a session count as work: the system temp folder, `/tmp`, any `scratchpad` folder, Claude Code's plan files (`~/.claude/plans`) and its auto memory (read with `memory`).
 - **Missing transcripts:** a queued session whose transcript is gone (deleted in the desktop app, or removed with its worktree) is listed under `transcript missing` to be marked; its work can't be read.
 
@@ -36,6 +41,20 @@ Each session with work gets one block, headed by its title: the last name you ga
 A (session, day) is pending when the session was queued for that day and never marked, or when its transcript has records on that day after the last mark. Transcripts are found through the queue the `SessionEnd` hook writes and by scanning recent ones. So a session that stays open for days, as the desktop app's do, is logged on every day it was used, not only when it ends.
 
 The evening run passes the digest's `mark with:` time to `mark --until`, so work done after the digest in a still-open session stays pending.
+
+## The day's tasks
+
+`sessions tasks` lists each task changed on a day once, in the furthest state:
+
+| Group | Holds |
+| --- | --- |
+| **Done** | closed that day, by you or the evening run (with its reason) |
+| **Looks done** | the evening run thinks the work is delivered; you close it |
+| **Started** | moved to `doing` by a session that day |
+| **In progress** | already started, and worked on that day |
+| **Added** | created that day |
+
+Started and in-progress tasks name their sessions, `open` or `ended HH:MM`, and the day's pull requests. `--write` puts the list in the daily note's `@generated:tasks` block under `## Tasks`; a day without changes creates nothing. An `open` mark is as of the last refresh.
 
 ## Privacy
 

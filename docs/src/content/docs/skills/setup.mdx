@@ -53,7 +53,7 @@ Run it in a **new** session after installing the plugin: a new plugin's hooks lo
 
 7. **Optional extras**, mentioned only: the Obsidian CLI and Obsidian's own skills (`kepano/obsidian-skills`).
 
-8. **Self-test.** `synapsidian setup selftest` feeds a fake session end to the hook against a throwaway vault, reads the row back, and runs the session brief on the real vault.
+8. **Self-test.** `synapsidian setup selftest` feeds a fake session end to the hook against a throwaway vault, reads the row back, runs the task-tracking hook, and runs the session brief on the real vault.
 
 9. **Report**, in three groups: ✅ ready, ➕ added in this run, ❗ still needed. An add-on that is installed but has no extension in the vault is listed with its setup skill as the fix. Then it offers to schedule the recurring runs with [`/synapsidian:schedule`](/synapsidian/skills/schedule/): without the evening run, the session queue never becomes a devlog.
 

@@ -51,7 +51,7 @@ It checks Obsidian, uv and git, creates the vault layout, configures Obsidian, m
 | **think** | `/synapsidian:think <mode>`: `challenge` (parallel lenses stress-test a decision), `brainstorm`, `topic` (synthesis, contradictions, stale facts, gaps; `fix` applies corrections), `patterns`, `distill`, `learn` (proposed CLAUDE.md rules, never applied), `ideas`, `graduate` (idea into a project or tasks); results in `Thinking/` |
 | **morning** | `/synapsidian:morning`: today's brief (needs attention, done, coming up, up to three old `(as of ...)` facts to confirm, one old note from the archive), agenda with meeting skeletons, overnight changes, and a `sources:` line saying what was read; reads every source it can reach unless listed in `morning_skip`: the calendar, unanswered mail asks filed as tasks, with synapsidian-projects the projects' GitHub repositories, with synapsidian-work Jira and Slack asks (scheduled weekdays 09:00) |
 | **meeting** | `/synapsidian:meeting`: meeting note from a calendar event, with people linked; `import` fills it from the call's Gemini notes (Google Drive) and files your next steps as tasks without duplicates |
-| **evening** | `/synapsidian:evening`: turn the day's Claude Code sessions into devlog bullets (`Devlog/<date> devlog.md`, embedded in the daily note) and file what they decided or taught, plus what Claude Code's own memory files picked up (scheduled 20:00) |
+| **evening** | `/synapsidian:evening`: turn the day's Claude Code sessions into devlog bullets (`Devlog/<date> devlog.md`, embedded in the daily note) update the tasks they worked on, and file what they decided or taught, plus what Claude Code's own memory files picked up (scheduled 20:00) |
 | **review** | `/synapsidian:review`: weekly (Fri 16:00), monthly or quarterly review note: done, decisions, open threads, patterns, contradictions, vault health with safe fixes; with synapsidian-projects, a line per active project (what closed, what is in progress or blocked, the next milestone) |
 | **health** | `/synapsidian:health`: vault health, weekdays 08:15: safe fixes (tags, `created`, link case) applied; broken links, wanted notes (missing notes several notes link to), orphans with proposed places to link them, schema problems and duplicates listed in today's daily note; `apply` links the orphans you pick |
 | **recap** | `/synapsidian:recap`: summary of any period in chat, read only |
@@ -63,6 +63,7 @@ The run times are defaults; `/synapsidian:schedule` sets them and you can move t
 
 - At session start, a short brief of who you are and what's due.
 - Every finished session is queued for the evening run (`<vault>/.git/synapsidian/session-queue.jsonl`).
+- After each turn, in the background, the tasks the session works on (its name or branch holds `Tn`, a `[[Tn ...]]` link, `/command Tn`) become `doing`, get their pull requests logged, and show in the daily note's Tasks block.
 - A `>>` prompt is captured to the Inbox.
 - A schema warning when a note is written with missing or invalid fields.
 - Note edits inside the vault are approved automatically (option `auto_approve_vault_edits`), except `About.md`, `Templates/`, `CLAUDE.md` and `.claude/`, which always ask.

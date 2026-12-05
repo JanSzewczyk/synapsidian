@@ -5,12 +5,13 @@ description: What the core plugin does on its own in every Claude Code session.
 
 import { Aside } from '@astrojs/starlight/components';
 
-The core plugin registers five hooks. They load when a session starts, so after installing or updating the plugin, start a new session.
+The core plugin registers six hooks. They load when a session starts, so after installing or updating the plugin, start a new session.
 
 | Event | Runs | Does |
 | --- | --- | --- |
 | `SessionStart` (startup, clear) | `brief.py` | puts the session brief in context and exports `SYNAPSIDIAN_VAULT` |
 | `SessionStart` (compact) | `brief.py --minimal` | After `/compact`: About facts and the vault path only |
+| `Stop` (in the background) | `sessions.py track` | keeps the tasks the session works on up to date |
 | `SessionEnd` | `session-end.sh` | queues the finished session for the evening run |
 | `UserPromptSubmit` | `capture.sh` | saves a `>>` prompt to the Inbox, without a Claude turn |
 | `PreToolUse` on `Write`, `Edit` | `approve.py` | approves vault note edits without a prompt each time |
@@ -34,6 +35,27 @@ With no vault configured the hook prints nothing, so a missing vault never break
 `SessionEnd` appends one line per ended session to `<vault>/.git/synapsidian/session-queue.jsonl`: the time, the session id, the transcript path, the folder and the reason it ended. It does nothing slow, because Claude Code stops these hooks as it exits: no uv, no Python environment, no model. It reads its input with `jq`, or `python3` when `jq` is missing.
 
 The evening run reads the queue and the transcripts later. Sessions the desktop app keeps open for days are also found by scanning recent transcripts. See [`synapsidian sessions`](/synapsidian/cli/sessions/).
+
+## Task tracking
+
+After each turn, `sessions track` looks at what the session gained (D170). It runs in the background, uses no model and prints nothing.
+
+A session works on a task only on a strong signal; a bare `T5` in a sentence is not one:
+
+| Signal | Example |
+| --- | --- |
+| a name you gave the session starts with the id | `T5 export fix` |
+| the branch has the id as a segment | `feat/export-t5` |
+| your prompt links the task (the dock's **Do** draft does) | `[[T5 Fix export]]` |
+| the first slash command takes the id | `/ship-task T5` |
+
+Then, committed as `synapsidian(session): …`:
+
+- a `todo` or `waiting` task becomes `doing`, with a Log line naming the session. This happens once per session, so a task you park stays parked. `done` and `dropped` tasks are left alone;
+- each pull request of the session gets a Log line;
+- the daily note's **Tasks** block is refreshed ([`sessions tasks`](/synapsidian/cli/sessions/#the-days-tasks)).
+
+Sessions off the record, scheduled runs and `protected` paths change nothing. Closing a task and writing what happened is the [evening run](/synapsidian/skills/evening/)'s job. Errors go to `<vault>/.git/synapsidian/task-track.log`.
 
 ## `>>` capture
 

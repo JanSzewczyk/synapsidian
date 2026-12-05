@@ -34,7 +34,7 @@ plugins/synapsidian/
 ├── .claude-plugin/plugin.json   # manifest and the three options
 ├── bin/synapsidian              # the CLI wrapper, on the Bash PATH
 ├── hooks/
-│   ├── hooks.json               # the five hooks
+│   ├── hooks.json               # the six hooks
 │   ├── run.sh                   # finds uv, runs a script
 │   ├── capture.sh               # >> prompts
 │   └── session-end.sh           # the session queue
@@ -50,7 +50,7 @@ plugins/synapsidian/
 
 | Folder | Holds |
 | --- | --- |
-| `scripts/` | `note`, `find`, `block`, `commit`, `brief`, `validate`, `setup`, `sessions`, `when`, `query`, `health`, `source`, `frames`, `pages`, plus `approve.py` and `capture.py` for the hooks |
+| `scripts/` | `note`, `find`, `block`, `commit`, `brief`, `validate`, `setup`, `sessions`, `when`, `query`, `health`, `source`, `frames`, `pages`, plus `approve.py` and `capture.py` for the hooks and `tasklog.py` behind `sessions track` and `tasks` |
 | `scripts/synapsidianlib/` | the shared library: config, schema, frontmatter, blocks, links, git, vault, sources, task ids, dates, credentials, the Templater generator |
 | `references/` | `conventions`, `extraction`, `ingest`, `meetings`, `meeting-import`, `about-interview`, `obsidian-plugins`, `setup-report`, `sources`, `think-<mode>` |
 
