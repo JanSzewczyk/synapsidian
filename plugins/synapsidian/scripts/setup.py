@@ -59,7 +59,7 @@ from synapsidianlib.about import split_rules
 from synapsidianlib.sections import append_to_section, ensure_part, part_state
 
 UV_LOCATIONS = ("~/.local/bin/uv", "~/.cargo/bin/uv", "/opt/homebrew/bin/uv", "/usr/local/bin/uv")  # as hooks/run.sh
-REQUIRED_HOOKS = {"SessionStart", "SessionEnd", "PreToolUse", "PostToolUse"}
+REQUIRED_HOOKS = {"SessionStart", "SessionEnd", "Stop", "PreToolUse", "PostToolUse"}
 MIN_OBSIDIAN = (1, 14, 0)  # kanban view in Bases is core from 1.14
 FLATPAK_ID = "md.obsidian.Obsidian"
 
@@ -669,6 +669,16 @@ def cmd_selftest(vault_root: Path) -> dict[str, Any]:
             "uv runs the queue reader and it sees the row",
             any("selftest-session" in ids for ids in days.values()),
             listed.stderr.strip(),
+        )
+        (Path(tmp) / "t.jsonl").write_text("", encoding="utf-8")
+        tracked = run_hook(
+            [str(hooks / "run.sh"), str(config.PLUGIN_ROOT / "scripts" / "sessions.py"), "track"], env, payload
+        )
+        errors = sessions.State(scratch).dir / "task-track.log"
+        record(
+            "Stop tracks tasks silently",
+            tracked.returncode == 0 and not tracked.stdout and not errors.exists(),
+            errors.read_text(encoding="utf-8")[-500:] if errors.exists() else tracked.stderr.strip(),
         )
 
     if vault_root.is_dir() and gitops.is_repo(vault_root):
