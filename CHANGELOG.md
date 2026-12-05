@@ -9,6 +9,23 @@ The sections before synapsidian-dock 0.6.0 were reconstructed from git history o
 commits that changed each plugin's version; some versions in between had no release commit of their
 own and are folded into the next one.
 
+## [0.15.0 synapsidian-projects] — 2026-12-05
+
+### Changed
+
+- The morning brief's **Projects** section names only the projects with something worth a look, and lists those things; stats, releases and `quiet` lines are gone (D171).
+- A critical or high security alert, or a leaked secret, shows the whole breakdown in **Needs attention** instead of `N critical/high alerts`.
+- `repo-brief` returns `look` entries beside `attention`, repositories busiest first.
+
+### Added
+
+- Alerts that can't be read (Dependabot or code scanning off) are shown as something to look at.
+- Code quality findings are counted where GitHub's API serves them.
+
+### Fixed
+
+- Alert counts are no longer cut off at 100.
+
 ## [0.38.0 synapsidian] — 2026-12-05
 
 ### Added

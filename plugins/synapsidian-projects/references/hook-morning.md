@@ -31,21 +31,16 @@ Each issue in a repository's `issues.assigned` is an obligation of the user's: f
 
 ## Brief
 
-Every line is short and links what it names: `[<owner/name>#<n> <title>](<url>)`, the project as `[[<project>]]`.
+The brief points at what is worth a look; it doesn't display repository data. `repo-brief` has already chosen and counted: each repository's `attention` (today) and `look` (worth a look) entries, each `{text, url}`, repositories busiest first. Word and format them well, but show every entry, copy every number unchanged and add none of your own: nothing from `stats`, `releases`, `ci` or the raw counts. A project is `[[<project>]]`, and every line links its `url`.
 
-- **Needs attention**, with the add-on lines (item 3 of the order in `synapsidian ref sources`): each repository's `attention` entries, `[[<project>]]: <text> (<url>)`. Then, with the source lines, each task filed here, `[[T12 ...]] new, from github: <owner/name>#<n>`.
-- **Done**: each `prs.merged`, after the closed tasks.
-- `**Projects**`, after the add-on sections and before Coming up: one group per repository, busiest first, each at most 8 lines, leaving out what Needs attention already lists:
-  - a heading line, `[[<project>]] · <owner/name>`, with `stats` (`<open_issues> issues · <open_prs> PRs`);
-  - pull requests, when any group has one: a tally of every group, zeros included, `To review n · Ready n · Stuck n · In review n · Drafts n`, plus `· Bots n` when the dependency bots have open PRs; then *To review* (every one, with its age), *Ready* and *Stuck* (with the reason), at most 4 lines each, then `+n more`;
-  - issues: `Assigned n · New n · Flagged n · Stale n`, then the new and flagged ones, at most 4 lines;
-  - releases: each new one, and `<n> commits since <latest tag>` when it is above 0;
-  - security, when a count is above 0: `Dependabot <severity n, ...> · Code scanning <...> · Secrets n` (null means not readable: leave it out);
-  - discussions waiting for an answer, at most 3; milestones due within 14 days with `<closed>/<open+closed>` done.
-  A repository with nothing in any of these is one line, `[[<project>]]: quiet`.
+- **Needs attention**, with the add-on lines (item 3 of the order in `synapsidian ref sources`): every `attention` entry of every repository, `[[<project>]]: <text> (<url>)`. Then, with the source lines, each task filed here, `[[T12 ...]] new, from github: <owner/name>#<n>`.
+- **Done**: each `prs.merged`, after the closed tasks, `[<owner/name>#<n> <title>](<url>)`.
+- `**Projects**`, after the add-on sections and before Coming up: one group per repository whose `look` isn't empty, in the JSON's order. A heading line `[[<project>]]`, then one line per `look` entry under it; related entries may share a line when every number and link stays. A repository with an empty `look` is left out: no "quiet" line. With no such repository, no section.
 - `**Pull requests**` from synapsidian-work's brief is not written when these steps ran: its hook passes `projects-github` and the work brief skips pull requests.
 
-**One item, one place:** a task filed for an issue beats the issue's line; an attention entry is not repeated in the Projects group; a pull request listed by an older synapsidian-work too is listed once, here.
+**Check before writing:** every repository with an `attention` or `look` entry appears in the note, with as many entries as the JSON holds.
+
+**One item, one place:** `repo-brief` already keeps attention, `look` and assigned issues apart; a pull request listed by an older synapsidian-work too is listed once, here.
 
 **Files:** every task filed here goes into the morning commit.
 

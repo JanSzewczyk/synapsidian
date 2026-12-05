@@ -183,11 +183,92 @@ def test_ci_releases_security_discussions_and_milestones(tmp_path):
         {"workflow": "CI", "url": "r1", "at": None, "conclusion": "failure"}]}  # fmt: skip
     assert r["releases"]["latest"]["tag"] == "v2" and [x["tag"] for x in r["releases"]["new"]] == ["v2"]
     assert r["releases"]["commits_since_latest"] == 4
-    assert r["security"] == {"dependabot": {"critical": 1, "low": 1}, "code_scanning": None, "secret_scanning": 1}
+    assert r["security"] == {
+        "dependabot": {"critical": 1, "low": 1}, "code_scanning": None, "secret_scanning": 1, "code_quality": {},
+    }  # fmt: skip
     assert [d["number"] for d in r["discussions"]] == [1]
     assert [(m["title"], m["overdue"]) for m in r["milestones"]] == [("1.0", True)]
-    assert [a["kind"] for a in r["attention"]] == ["ci", "security", "security", "milestone"]
+    assert [a["kind"] for a in r["attention"]] == ["ci", "security", "milestone"]
+    assert r["attention"][1]["text"] == "Security: Dependabot critical 1 · low 1 · Secrets 1"
     assert r["errors"] == []
+
+
+def alerts(*levels: str) -> list[dict]:
+    return [{"security_advisory": {"severity": level}} for level in levels]
+
+
+def one_repo(tmp_path: Path, **answers: object) -> dict:
+    fixture = {"user": "me", "repos": {"acme/web": repo_answers(**answers)}}
+    return run([hub("Web", "https://github.com/acme/web")], fixture, tmp_path)["repos"][0]
+
+
+def look_texts(r: dict, kind: str) -> list[str]:
+    return [x["text"] for x in r["look"] if x["kind"] == kind]
+
+
+def test_lesser_alerts_are_worth_a_look_with_every_count(tmp_path):
+    r = one_repo(
+        tmp_path,
+        dependabot=alerts("low", "medium", "low"),
+        code_scanning=[{"rule": {"security_severity_level": "medium"}}],
+    )
+    assert r["attention"] == []
+    assert look_texts(r, "security") == ["Security: Dependabot medium 1 · low 2 · Code scanning medium 1"]
+
+
+def test_serious_alerts_go_to_attention_with_the_whole_breakdown(tmp_path):
+    r = one_repo(tmp_path, dependabot=alerts("high", "medium", "high"), secret_scanning=[{"number": 1}])
+    assert [a["text"] for a in r["attention"]] == ["Security: Dependabot high 2 · medium 1 · Secrets 1"]
+    assert look_texts(r, "security") == []
+
+
+def test_unreadable_alerts_are_flagged_and_unreadable_code_quality_is_not(tmp_path):
+    r = one_repo(tmp_path, dependabot="denied", code_scanning="denied", code_quality="denied")
+    assert look_texts(r, "unmonitored") == [
+        "Dependabot and code scanning not readable: off, or the token may not read it"
+    ]
+    assert look_texts(r, "code_quality") == [] and r["security"]["code_quality"] is None
+
+
+def test_code_quality_findings_are_counted(tmp_path):
+    findings = [{"rule": {"severity": "warning"}}, {"rule": {"severity": "error"}}, {"rule": {"severity": "warning"}}]
+    r = one_repo(tmp_path, code_quality=findings)
+    assert look_texts(r, "code_quality") == ["Code quality: 3 findings (error 1 · warning 2)"]
+
+
+def test_a_failing_code_quality_read_keeps_the_alerts(tmp_path):
+    r = one_repo(tmp_path, dependabot=alerts("low"), code_quality="error")
+    assert r["security"]["dependabot"] == {"low": 1} and r["security"]["code_quality"] is None and r["errors"] == []
+
+
+def test_a_failing_security_read_is_not_called_unmonitored(tmp_path):
+    r = one_repo(tmp_path, dependabot="error")
+    assert r["errors"] == ["security: dependabot failed"] and look_texts(r, "unmonitored") == []
+
+
+def test_nothing_to_look_at_is_empty(tmp_path):
+    r = one_repo(tmp_path, releases=[{"tagName": "v1", "publishedAt": "2026-11-29T10:00Z"}], ahead_by=7)
+    assert r["attention"] == [] and r["look"] == []
+
+
+def test_look_leaves_out_assigned_issues_and_caps_each_kind(tmp_path):
+    def issue(number: int, **over: object) -> dict:
+        at = "2026-11-29T10:00Z"
+        base = {"number": number, "title": f"I{number}", "url": f"i{number}", "labels": [], "assignees": [],
+                "author": {"login": "alex"}, "createdAt": at, "updatedAt": at}  # fmt: skip
+        return base | over
+
+    found = [issue(1, assignees=[{"login": "me"}]), *[issue(n) for n in range(2, 9)]]
+    r = one_repo(tmp_path, issues=found)
+    assert look_texts(r, "issue") == [*[f"#{n} I{n} (new)" for n in range(2, 7)], "+2 more"]
+
+
+def test_the_busiest_repository_comes_first(tmp_path):
+    fixture = {
+        "repos": {"acme/calm": repo_answers(), "acme/busy": repo_answers(dependabot=alerts("critical"))},
+    }
+    notes = [hub("Calm", "https://github.com/acme/calm"), hub("Busy", "https://github.com/acme/busy")]
+    assert [r["project"] for r in run(notes, fixture, tmp_path)["repos"]] == ["Busy", "Calm"]
 
 
 def test_one_failing_part_does_not_lose_the_rest(tmp_path):
