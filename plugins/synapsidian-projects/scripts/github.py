@@ -19,11 +19,16 @@ Per repository, the output holds:
   ci           the latest run of each workflow on the default branch, failing ones listed
   releases     the latest release, releases since --since, commits on the default branch since it
   security     open Dependabot alerts by severity, open code scanning alerts by severity, open
-               secret scanning alerts; null where the token may not read them (403/404)
+               secret scanning alerts, open code quality findings by severity; null where the
+               token may not read them (403/404) or the feature is off
   discussions  discussions opened by others since --since with no answer or no comment
   milestones   open milestones due within 14 days or overdue
-  attention    the items above that need the user today, one line each
+  attention    the items above that need the user today, one line each with exact counts
+  look         the rest worth a look, one line each with exact counts (D171); a repository with no
+               attention and no look has nothing to show
   stats        open issues and pull requests (anyone's), stars, forks, last push
+
+`repos` come busiest first (attention, then look). Alert lists are read in full (paginated).
 
 `gh` missing or not signed in is not an error: `gh` says which, and `repos` is empty. Exit 2 = bad
 input. Nothing is written anywhere; every `gh` call reads.
@@ -58,6 +63,9 @@ DRAFT_DAYS = 7
 STALE_DAYS = 90
 MILESTONE_DAYS = 14
 MENTIONS_CHECKED = 10
+LOOK_PER_KIND = 5
+CODE_QUALITY_API = "X-GitHub-Api-Version: 2026-03-10"
+SEVERITIES = ("critical", "high", "medium", "low", "error", "warning", "note", "none", "unknown")
 PR_FIELDS = (
     "number,title,url,isDraft,createdAt,updatedAt,reviewDecision,mergeable,statusCheckRollup,latestReviews,commits"
 )
@@ -134,17 +142,25 @@ class Live:
     def __init__(self) -> None:
         self.user = ""
 
-    def run(self, *args: str) -> Any:
+    def raw(self, *args: str) -> str:
         proc = subprocess.run(["gh", *args], capture_output=True, text=True)
         if proc.returncode != 0:
             err = proc.stderr.lower()
             if "http 403" in err or "http 404" in err or "not accessible" in err or "disabled" in err:
                 raise Denied(proc.stderr.strip())
             raise RuntimeError(proc.stderr.strip() or f"gh {' '.join(args[:2])} failed")
-        return json.loads(proc.stdout or "null")
+        return proc.stdout
+
+    def run(self, *args: str) -> Any:
+        return json.loads(self.raw(*args) or "null")
 
     def api(self, path: str) -> Any:
         return self.run("api", path)
+
+    def api_all(self, path: str, *extra: str) -> list[Any]:
+        """Every item of a list endpoint, across all pages (one JSON value per line from `--jq`)."""
+        out = self.raw("api", "--paginate", *extra, "--jq", ".[]", path)
+        return [json.loads(line) for line in out.splitlines() if line.strip()]
 
     def status(self) -> str:
         try:
@@ -194,8 +210,10 @@ class Live:
             case "ahead_by":
                 return (self.api(f"repos/{repo}/compare/{kw['tag']}...{kw['branch']}") or {}).get("ahead_by")
             case "dependabot" | "code_scanning" | "secret_scanning":
-                path = what.replace("_", "-") if what != "dependabot" else "dependabot"
-                return self.api(f"repos/{repo}/{path}/alerts?state=open&per_page=100")
+                return self.api_all(f"repos/{repo}/{what.replace('_', '-')}/alerts?state=open&per_page=100")
+            case "code_quality":
+                return self.api_all(f"repos/{repo}/code-quality/findings?state=open&per_page=100", "-H",
+                                    CODE_QUALITY_API)  # fmt: skip
             case "discussions":
                 owner, name = repo.split("/", 1)
                 query = (
@@ -448,13 +466,34 @@ def security(src: Live, repo: str) -> dict[str, Any]:
             return None
 
     dependabot, code, secrets = read("dependabot"), read("code_scanning"), read("secret_scanning")
+    try:
+        quality = read("code_quality")
+    except RuntimeError:  # a newer API: its failure must not lose the alerts read above
+        quality = None
     sev = ("security_advisory", "severity"), ("security_vulnerability", "severity")
     code_sev = ("rule", "security_severity_level"), ("rule", "severity")
     return {
         "dependabot": None if dependabot is None else severity_counts(dependabot, *sev),
         "code_scanning": None if code is None else severity_counts(code, *code_sev),
         "secret_scanning": None if secrets is None else len(secrets),
+        "code_quality": None if quality is None else severity_counts(quality, ("rule", "severity")),
     }
+
+
+def counts_text(counts: dict[str, int] | None) -> str:
+    """`high 20 · medium 7`: every severity above 0, most severe first."""
+    counts = counts or {}
+    order = [k for k in SEVERITIES if k in counts] + sorted(k for k in counts if k not in SEVERITIES)
+    return " · ".join(f"{k} {counts[k]}" for k in order if counts[k])
+
+
+def security_text(sec: dict[str, Any]) -> str:
+    """`Security: Dependabot high 20 · medium 7 · Code scanning high 3 · Secrets 1`, or "" when none is open."""
+    parts = [f"{name} {text}" for name, key in (("Dependabot", "dependabot"), ("Code scanning", "code_scanning"))
+             if (text := counts_text(sec.get(key)))]  # fmt: skip
+    if sec.get("secret_scanning"):
+        parts.append(f"Secrets {sec['secret_scanning']}")
+    return f"Security: {' · '.join(parts)}" if parts else ""
 
 
 def discussions(src: Live, repo: str, since: dt.datetime | None, enabled: bool) -> list[dict[str, Any]] | None:
@@ -511,19 +550,77 @@ def attention(r: dict[str, Any]) -> list[dict[str, str]]:
         out.append({"kind": "pr", "url": e["url"], "text": f"#{e['number']} {e['title']}: {why}"})
     for f in r["ci"]["failing"]:
         out.append({"kind": "ci", "url": f["url"], "text": f"{f['workflow']} failing on {r['ci']['branch']}"})
-    sec = r["security"]
-    serious = sum((sec["dependabot"] or {}).get(k, 0) + (sec["code_scanning"] or {}).get(k, 0)
-                  for k in ("critical", "high"))  # fmt: skip
-    if serious:
-        out.append({"kind": "security", "url": f"{r['url']}/security", "text": f"{serious} critical/high alerts"})
-    if sec["secret_scanning"]:
-        out.append({"kind": "security", "url": f"{r['url']}/security/secret-scanning",
-                    "text": f"{sec['secret_scanning']} secret scanning alerts"})  # fmt: skip
+    if serious_security(r["security"]):
+        out.append({"kind": "security", "url": f"{r['url']}/security", "text": security_text(r["security"])})
     for m in r["issues"]["mentions"]:
         out.append({"kind": "mention", "url": m["url"], "text": f"#{m['number']} {m['title']}: {m['by']} is waiting"})
     for m in r["milestones"]:
         if m["overdue"]:
             out.append({"kind": "milestone", "url": m["url"] or "", "text": f"{m['title']} overdue since {m['due']}"})
+    return out
+
+
+def serious_security(sec: dict[str, Any]) -> bool:
+    """Critical or high alerts, or a leaked secret: attention, with the full breakdown."""
+    serious = sum((sec["dependabot"] or {}).get(k, 0) + (sec["code_scanning"] or {}).get(k, 0)
+                  for k in ("critical", "high"))  # fmt: skip
+    return bool(serious or sec["secret_scanning"])
+
+
+def capped(kind: str, items: list[dict[str, str]], url: str) -> list[dict[str, str]]:
+    extra = len(items) - LOOK_PER_KIND
+    more = [{"kind": kind, "url": url, "text": f"+{extra} more"}] if extra > 0 else []
+    return items[:LOOK_PER_KIND] + more
+
+
+def look(r: dict[str, Any]) -> list[dict[str, str]]:
+    """What is worth a look but not urgent; never what `attention` lists. Empty = nothing to show."""
+    out: list[dict[str, str]] = []
+    url, sec, prs = r["url"], r["security"], r["prs"]
+    if not serious_security(sec) and (text := security_text(sec)):
+        out.append({"kind": "security", "url": f"{url}/security", "text": text})
+    failed = any(e.startswith("security:") for e in r["errors"])  # a report line, not a missing monitor
+    if off := [name for name, key in (("Dependabot", "dependabot"), ("code scanning", "code_scanning"))
+               if sec[key] is None and not failed]:  # fmt: skip
+        out.append({"kind": "unmonitored", "url": f"{url}/settings/security_analysis",
+                    "text": f"{' and '.join(off)} not readable: off, or the token may not read it"})  # fmt: skip
+    if total := sum((sec.get("code_quality") or {}).values()):
+        out.append({"kind": "code_quality", "url": f"{url}/security",
+                    "text": f"Code quality: {total} findings ({counts_text(sec['code_quality'])})"})  # fmt: skip
+
+    def pr(e: dict[str, Any], why: str) -> dict[str, str]:
+        return {"kind": "pr", "url": e["url"], "text": f"#{e['number']} {e['title']}: {why}"}
+
+    waiting = [e for e in prs["waiting_on_me"] if not e["escalate"]]
+    out += capped("review", [{**pr(e, f"review waiting {e['age_workdays']} working days"), "kind": "review"}
+                             for e in waiting], f"{url}/pulls")  # fmt: skip
+    mine = [pr(e, "ready to merge") for e in prs["ready"]]
+    mine += [pr(e, ", ".join(e["reasons"])) for e in prs["stuck"] if not e["escalate"]]
+    out += capped("pr", mine, f"{url}/pulls")
+    if prs["bots"]:
+        out.append({"kind": "bots", "url": f"{url}/pulls", "text": f"Dependency bot PRs open: {prs['bots']}"})
+
+    assigned = {i["number"] for i in r["issues"]["assigned"]}  # filed as tasks
+    listed = {a["url"] for a in r["attention"]}
+    seen: set[Any] = set()
+    found = []
+    for why, group in (("new", r["issues"]["new"]), ("flagged", r["issues"]["flagged"])):
+        for i in group:
+            if i["number"] in assigned or i["number"] in seen or i["url"] in listed:
+                continue
+            seen.add(i["number"])
+            label = f"{why}: {', '.join(i['labels'])}" if why == "flagged" and i["labels"] else why
+            found.append({"kind": "issue", "url": i["url"], "text": f"#{i['number']} {i['title']} ({label})"})
+    out += capped("issue", found, f"{url}/issues")
+    quiet = [
+        {"kind": "discussion", "url": d["url"], "text": f"#{d['number']} {d['title']}: no answer"}
+        for d in r["discussions"] or []
+    ]
+    out += capped("discussion", quiet, f"{url}/discussions")
+    for m in r["milestones"]:
+        if not m["overdue"]:
+            done = f"{m['closed']}/{m['open'] + m['closed']} done"
+            out.append({"kind": "milestone", "url": m["url"] or "", "text": f"{m['title']} due {m['due']}, {done}"})
     return out
 
 
@@ -552,7 +649,7 @@ def one(src: Live, target: dict[str, str], since: dt.datetime | None, now: dt.da
         "issues": {"open": 0, "assigned": [], "new": [], "flagged": [], "stale": 0, "mentions": []},
         "ci": {"branch": branch, "workflows": 0, "failing": []},
         "releases": {"latest": None, "new": [], "commits_since_latest": None},
-        "security": {"dependabot": None, "code_scanning": None, "secret_scanning": None},
+        "security": {"dependabot": None, "code_scanning": None, "secret_scanning": None, "code_quality": None},
         "discussions": None,
         "milestones": [],
     }  # fmt: skip
@@ -573,6 +670,7 @@ def one(src: Live, target: dict[str, str], since: dt.datetime | None, now: dt.da
             result["errors"].append(f"{name}: {str(exc).splitlines()[0] if str(exc) else 'failed'}")
     result["stats"] |= {"open_issues": result["issues"]["open"], "open_prs": result["prs"]["open"]}
     result["attention"] = attention(result)
+    result["look"] = look(result)
     return result
 
 
@@ -604,7 +702,7 @@ def main() -> None:
     with ThreadPoolExecutor(max_workers=4) as pool:
         results = list(pool.map(lambda t: one(src, t, since, now), wanted))
     skipped += [r for r in results if "skipped" in r]
-    repos = [r for r in results if "skipped" not in r]
+    repos = sorted((r for r in results if "skipped" not in r), key=lambda r: (-len(r["attention"]), -len(r["look"])))
     print(json.dumps({**out, "repos": repos, "skipped": skipped, "without_github": without}, ensure_ascii=False))
 
 
