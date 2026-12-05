@@ -96,9 +96,10 @@ def test_the_other_strong_signals(env, rows):
         [user(at("09:00"), "go", gitBranch="feat/t1x-d917t1c")],
         [title("T1 export"), user(at("09:00"), "#off-the-record go")],
         [title("T1 export"), user(at("09:00"), '<scheduled-task name="synapsidian-evening">run</scheduled-task>')],
+        [user(at("09:00"), "<command-name>/synapsidian:task</command-name><command-args>T1 due friday</command-args>")],
         [user(at("09:00"), "hi"), user(at("09:01"), "<command-name>/x</command-name><command-args>T1</command-args>")],
     ],
-    ids=["mention", "about", "branch-lookalike", "off-the-record", "scheduled", "later-command"],
+    ids=["mention", "about", "branch-lookalike", "off-the-record", "scheduled", "task-command", "later-command"],
 )
 def test_weak_signals_and_private_sessions_change_nothing(env, rows):
     before = env["text"]()

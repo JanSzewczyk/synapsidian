@@ -1,6 +1,6 @@
 ---
 name: evening
-description: Unattended end-of-day run - turns the day's Claude Code sessions (from the session queue) into devlog bullets, files the decisions, how-tos, knowledge, people facts and tasks they contain, and brings the tasks worked on up to date. Use when the evening run is due or the user asks to process the session queue ("run the evening", "uzupełnij devlog").
+description: Unattended end-of-day run - turns the day's Claude Code sessions (from the session queue) into devlog bullets, files the decisions, how-tos, knowledge, people facts and tasks they contain. Use when the evening run is due or the user asks to process the session queue ("run the evening", "uzupełnij devlog").
 allowed-tools: Bash(synapsidian *) Read Edit Grep Glob Agent
 argument-hint: "[YYYY-MM-DD to process only that day]"
 ---
