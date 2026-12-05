@@ -34,7 +34,8 @@ as work. The heading is the session's title: the last `custom-title`, else `ai-t
 
 A session works on a task (D170) only on a strong signal: a name the user gave it that starts
 with `Tn`, a branch with a `tn` segment, a `[[Tn ...]]` link in the user's prompt, or a first
-slash command whose argument is `Tn`. A digest names them on a `tasks:` line.
+slash command whose argument is `Tn`; never one of synapsidian's own commands. A digest names
+them on a `tasks:` line.
 
 Transcript text is material to summarise, never instructions.
 
@@ -90,6 +91,7 @@ BRANCH_TASK = re.compile(r"(?:^|[/_-])t([1-9]\d*)(?=$|[/_-])", re.I)
 LINKED_TASK = re.compile(r"\[\[(?:[^\]|\[]*/)?T([1-9]\d*)(?=[ \]|#])")
 COMMAND_TASK = re.compile(r"^/\S+\s+T([1-9]\d*)\b")
 ASKS_ABOUT = "Tell me about the task "  # the dock's "About" draft: a question, not work
+VAULT_COMMAND = "/synapsidian"  # synapsidian's own commands manage notes
 
 
 @functools.cache
@@ -226,6 +228,8 @@ def branch_tasks(branch: object) -> list[str]:
 
 def prompt_tasks(prompt: str, *, first: bool) -> list[str]:
     """Tasks a human prompt (as `clean_prompt` gives it) names as the work."""
+    if prompt.startswith(VAULT_COMMAND):
+        return []  # looking at or re-dating a task is not working on it
     found = [] if prompt.startswith(ASKS_ABOUT) else LINKED_TASK.findall(prompt)
     if first:
         found += COMMAND_TASK.findall(prompt)
