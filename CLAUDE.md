@@ -5,7 +5,7 @@
 One local marketplace (`.claude-plugin/marketplace.json`, `synapsidian`) with four plugins:
 
 - `plugins/synapsidian/`: the core. The `synapsidian` CLI (`bin/`, `scripts/`), the schema, Bases and
-  templates, hooks (session brief, `>>` capture, session queue, vault-edit approval, validation),
+  templates, hooks (session brief, `>>` capture, task tracking, session queue, vault-edit approval, validation),
   the `research-deep` workflow, and 16 skills: `capture`, `daily`, `evening`, `find`, `health`,
   `ingest`, `meeting`, `morning`, `recap`, `research`, `review`, `save`, `schedule`, `setup`, `task`,
   `think`.

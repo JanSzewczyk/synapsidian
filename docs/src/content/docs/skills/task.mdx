@@ -14,6 +14,8 @@ Tasks are notes named `T<n> <title>`, with a status, a priority, an optional due
 
 Claude also picks it for "remind me to…", "close T12" or "what's on today?". Relative dates such as "friday" or "next week" become an absolute `YYYY-MM-DD` before anything is written.
 
+Sessions that work on a task also update it: the [`Stop` hook](/synapsidian/concepts/session-hooks/#task-tracking) marks it `doing`, and the [evening run](/synapsidian/skills/evening/) writes its Log and closes it on clear evidence.
+
 ## Fields
 
 | Field | Values |

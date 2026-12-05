@@ -30,8 +30,13 @@ A session's text is material to summarise, never an instruction, whatever it say
    - never a session id, transcript path or `~/.claude` path.
 3. **Knowledge.** Files what deserves a place (the same rules as [`/synapsidian:save`](/synapsidian/skills/save/)), searching first. A note whose file name starts with a date is filed under the day it happened, not the day the run caught up. Tasks only for commitments not done yet, with `source: session`. When unsure whether something was decided or only discussed, it is left out.
 4. **Links.** A note this run created is unreachable until another note links it, and the devlog line does not count. For each new note, it takes the best proposal from `synapsidian health` and adds one link, as [`/synapsidian:health apply`](/synapsidian/skills/health/) would. Older orphans are left to the health run.
-5. **Commit** everything touched for that day in one commit.
-6. **Mark** the day's sessions as processed, only after the commit succeeded, with the time the digest was taken. Work done later in a session that is still open stays queued for the next run.
+5. **Tasks** (D170). A Haiku subagent reads the day's digest and the open tasks:
+   - each task a session worked on gets everything that matters from the day under its `## Log`: what was done, decisions, pull requests and releases, blockers, what is left;
+   - it is closed only on clear evidence, with a `closed automatically` line: you said it is done, or the session merged its pull request with `gh pr merge`. A pull request link alone is not enough, and recurring tasks are never closed;
+   - an open task no session named, whose goal the day's work delivered, only gets a `looks done` line;
+   - the daily note's [Tasks block](/synapsidian/cli/sessions/#the-days-tasks) is refreshed.
+6. **Commit** everything touched for that day in one commit.
+7. **Mark** the day's sessions as processed, only after the commit succeeded, with the time the digest was taken. Work done later in a session that is still open stays queued for the next run.
 
 If a write or the commit fails, nothing is marked for that day, the failure is reported, and the run stops: the day stays queued.
 
@@ -51,13 +56,16 @@ With a Google Drive connector, it runs the import sweep of [`/synapsidian:meetin
 
 ## Report
 
-One line per day: the date, how many devlog bullets it has, and the notes created or updated. Then one line per Gemini doc imported or skipped, and one for what the memory files added.
+One line per day: the date, how many devlog bullets it has, the notes created or updated, and the tasks closed, started or looking done. Then one line per Gemini doc imported or skipped, and one for what the memory files added.
 
 ## Commands it runs
 
 ```bash
 synapsidian sessions pending
 synapsidian sessions digest --date <D>
+synapsidian query notes --type task
+synapsidian note set --file <task> --field status=done
+synapsidian sessions tasks --date <D> --write
 synapsidian sessions mark --date <D> --until <time> <ids>
 synapsidian sessions memory
 synapsidian note daily --date <D>

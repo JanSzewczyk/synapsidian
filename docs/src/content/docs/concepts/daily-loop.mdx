@@ -25,6 +25,7 @@ flowchart LR
 | need to remember something | `/synapsidian:task add …` |
 | ask what you know | `/synapsidian:find …` answers with links |
 | share an article or a video | `/synapsidian:ingest …` keeps a copy and updates notes |
+| work on a task in a session | the `Stop` hook marks it `doing` and logs its pull requests |
 | end a session | the `SessionEnd` hook queues it for the evening |
 
 ## The runs
@@ -33,7 +34,7 @@ flowchart LR
 | --- | --- | --- |
 | weekdays 08:15 | [`health`](/synapsidian/skills/health/) | safe fixes; what needs a decision, in today's note |
 | weekdays 09:00 | [`morning`](/synapsidian/skills/morning/) | brief, agenda, today's meeting notes, what changed overnight |
-| every day 20:00 | [`evening`](/synapsidian/skills/evening/) | the devlog from the day's sessions; their decisions and how-tos; Gemini meeting notes |
+| every day 20:00 | [`evening`](/synapsidian/skills/evening/) | the devlog from the day's sessions; their decisions and how-tos; the Log and status of the tasks worked on; Gemini meeting notes |
 | Fridays 16:00 | [`review`](/synapsidian/skills/review/) | the week's review; the month's and quarter's on their last Friday |
 | Mondays 08:30 | [`research watch`](/synapsidian/skills/research/) | refreshed research dossiers, when one is watched |
 
@@ -50,6 +51,7 @@ The day's note collects it all:
 ```markdown
 ## Brief            ← morning (or daily)
 ## Agenda           ← morning, meeting
+## Tasks            ← sessions, evening: what happened to tasks that day
 ## Notes            ← yours
 ## Devlog           ← embeds the day's devlog note (save, evening, other skills)
 ## Written overnight← morning

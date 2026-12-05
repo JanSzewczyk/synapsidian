@@ -179,6 +179,7 @@ Skills run on request, as `/<plugin>:<skill>`, or on a schedule once `/synapsidi
 /synapsidian:morning
 ```
 
+- **Tasks follow your sessions** — a session working on `T5` marks it `doing` and logs its pull requests; the evening run writes its Log and closes it on clear evidence
 - **`>>` prompt** — saved to the vault's Inbox by a hook, without a Claude turn
 - **`/synapsidian:save`** — files decisions, tasks, people facts, knowledge, how-tos and ideas from the conversation into the right notes
 - **`/synapsidian:find`** — searches the vault and answers with `[[links]]`
