@@ -9,6 +9,25 @@ The sections before synapsidian-dock 0.6.0 were reconstructed from git history o
 commits that changed each plugin's version; some versions in between had no release commit of their
 own and are folded into the next one.
 
+## [0.16.0 synapsidian-projects] — 2026-12-12
+
+### Added
+
+- The morning brief says what is new on GitHub and since when: entries end with `new`, `since <date>`, `for <n> days` or `was: <yesterday's text>`, counted by `repo-brief` from a history kept in the add-on's state folder, never in the vault (D172).
+- A pull request ready to merge, an issue, a discussion or a review still listed after 7 days moves to **Needs attention**.
+- `repo-brief --state DIR [--record]` and `repo-history --state DIR --since DATE --until DATE`.
+- The periodic review lists the GitHub items seen on 3 or more mornings of the period (needs synapsidian 0.38.1).
+
+### Changed
+
+- `project status` shows the same ages, read-only.
+
+## [0.38.1 synapsidian] — 2026-12-12
+
+### Changed
+
+- The review may run `synapsidian-projects repo-history`, so it can list the GitHub items that kept coming back.
+
 ## [0.15.0 synapsidian-projects] — 2026-12-05
 
 ### Changed
