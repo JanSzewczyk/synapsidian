@@ -286,3 +286,162 @@ def test_the_command_is_wired_into_the_add_on():
         [str(PROJECTS / "bin" / "synapsidian-projects"), "hook", "morning"], capture_output=True, text=True
     )
     assert hook.returncode == 0 and "repo-brief" in hook.stdout and "D96" in hook.stdout
+
+
+# --- what earlier mornings saw (D172) ------------------------------------------------------------
+
+
+def issue(number: int, **over: object) -> dict:
+    at = "2026-11-29T10:00Z"
+    base = {"number": number, "title": f"I{number}", "url": f"i{number}", "labels": [], "assignees": [],
+            "author": {"login": "alex"}, "createdAt": at, "updatedAt": at}  # fmt: skip
+    return base | over
+
+
+def bug(number: int) -> dict:
+    """An old issue labelled as a bug: listed as flagged, never as new."""
+    return issue(number, labels=[{"name": "Bug"}], createdAt="2026-10-01T10:00Z")
+
+
+def history(tmp_path: Path, since: str, until: str) -> dict:
+    proc = subprocess.run(
+        [str(PROJECTS / "bin" / "synapsidian-projects"), "repo-history", "--state", str(tmp_path / "state"),
+         "--since", since, "--until", until],
+        capture_output=True, text=True,
+    )  # fmt: skip
+    assert proc.returncode == 0, proc.stderr
+    return json.loads(proc.stdout)
+
+
+def morning(tmp_path: Path, day: str, record: bool = True, **answers: object) -> dict:
+    state = tmp_path / "state"
+    args = ["--now", f"{day}T09:00+01:00", "--state", str(state), *(["--record"] if record else [])]
+    fixture = {"user": "me", "repos": {"acme/web": repo_answers(**answers)}}
+    return run([hub("Web", "https://github.com/acme/web")], fixture, tmp_path, *args)
+
+
+def ages(out: dict, part: str = "look") -> dict[str, str]:
+    return {x["text"]: x.get("age") for x in out["repos"][0][part]} if out["repos"] else {}
+
+
+def test_the_first_morning_marks_nothing_new_and_the_next_one_does(tmp_path):
+    first = morning(tmp_path, "2026-12-01", issues=[issue(2)])
+    assert first["seen"] == {"previous": None, "recorded": True}
+    assert ages(first) == {"#2 I2 (new)": ""} and first["repos"][0]["look"][0]["since"] == "2026-12-01"
+    second = morning(tmp_path, "2026-12-02", issues=[issue(2), bug(3), issue(4)])
+    assert second["seen"]["previous"] == "2026-12-01"
+    # an issue opened since the last run already says (new) in its text: no second "new"
+    assert ages(second) == {"#2 I2 (new)": "", "#3 I3 (flagged: Bug)": "new", "#4 I4 (new)": ""}
+    # 2026-12-03 had no morning run: the run goes on, counted in calendar days
+    fourth = morning(tmp_path, "2026-12-04", issues=[issue(2), bug(3)])
+    assert ages(fourth) == {"#2 I2 (new)": "since 2026-12-01", "#3 I3 (flagged: Bug)": "since 2026-12-02"}
+
+
+def test_an_entry_missing_one_morning_starts_again(tmp_path):
+    morning(tmp_path, "2026-12-01", issues=[bug(2)])
+    morning(tmp_path, "2026-12-02", issues=[])
+    again = morning(tmp_path, "2026-12-03", issues=[bug(2)])
+    assert ages(again) == {"#2 I2 (flagged: Bug)": "new"} and again["repos"][0]["look"][0]["since"] == "2026-12-03"
+
+
+def test_a_second_run_the_same_morning_changes_nothing(tmp_path):
+    morning(tmp_path, "2026-12-01", issues=[issue(2)], dependabot=alerts("low"))
+    once = morning(tmp_path, "2026-12-02", issues=[issue(2), bug(3)], dependabot=alerts("low", "low"))
+    twice = morning(tmp_path, "2026-12-02", issues=[issue(2), bug(3)], dependabot=alerts("low", "low"))
+    assert ages(once) == ages(twice)
+    assert ages(once) == {
+        "Security: Dependabot low 2": "was: Security: Dependabot low 1",
+        "#2 I2 (new)": "",
+        "#3 I3 (flagged: Bug)": "new",
+    }
+
+
+def test_a_single_thing_seen_for_a_week_moves_to_attention_and_counts_only_age(tmp_path):
+    seen_all_week = {
+        "issues": [issue(2)],
+        "dependabot": alerts("low"),
+        "open_prs": [{"author": {"login": "dependabot"}}],
+    }
+    morning(tmp_path, "2026-12-01", **seen_all_week)
+    sixth = morning(tmp_path, "2026-12-07", **seen_all_week)
+    assert [x["kind"] for x in sixth["repos"][0]["attention"]] == []
+    week = morning(tmp_path, "2026-12-08", **seen_all_week)
+    r = week["repos"][0]
+    assert [(x["text"], x["age"], x["escalated"]) for x in r["attention"]] == [("#2 I2 (new)", "for 7 days", True)]
+    assert {x["kind"]: x["age"] for x in r["look"]} == {"security": "since 2026-12-01", "bots": "since 2026-12-01"}
+
+
+def test_security_moving_to_attention_keeps_its_run(tmp_path):
+    morning(tmp_path, "2026-12-01", dependabot=alerts("low"))
+    worse = morning(tmp_path, "2026-12-03", dependabot=alerts("low", "high"))
+    assert [(x["kind"], x["since"], x["age"]) for x in worse["repos"][0]["attention"]] == [
+        ("security", "2026-12-01", "since 2026-12-01, was: Security: Dependabot low 1")
+    ]
+
+
+def test_an_entry_cut_by_the_cap_keeps_its_run(tmp_path):
+    morning(tmp_path, "2026-12-01", issues=[issue(n) for n in range(2, 9)])
+    later = morning(tmp_path, "2026-12-03", issues=[issue(n) for n in range(5, 9)])
+    assert ages(later)["#7 I7 (new)"] == "since 2026-12-01"
+    capped_again = morning(tmp_path, "2026-12-04", issues=[issue(n) for n in range(2, 10)])
+    assert ages(capped_again)["+3 more"] is None  # a count line gets no age
+
+
+def test_a_repository_read_in_part_keeps_what_the_previous_morning_saw(tmp_path):
+    morning(tmp_path, "2026-12-01", issues=[issue(2)])
+    morning(tmp_path, "2026-12-02", issues="error")
+    back = morning(tmp_path, "2026-12-03", issues=[issue(2)])
+    assert ages(back) == {"#2 I2 (new)": "since 2026-12-01"}
+
+
+def test_a_failing_part_keeps_only_its_own_entries(tmp_path):
+    morning(tmp_path, "2026-12-01", issues=[bug(2)], mine=[], open_prs=[{"author": {"login": "dependabot"}}])
+    morning(tmp_path, "2026-12-02", issues=[], mine="error")  # the issue closed, the PR read failed
+    got = {i["text"]: i["mornings_seen"] for i in history(tmp_path, "2026-12-01", "2026-12-02")["projects"][0]["items"]}
+    assert got == {"#2 I2 (flagged: Bug)": 1, "Dependency bot PRs open: 1": 2}
+
+
+def test_a_skipped_repository_is_no_longer_watched(tmp_path):
+    morning(tmp_path, "2026-12-01", issues=[bug(2)])
+    for day in ("2026-12-02", "2026-12-03"):
+        morning(tmp_path, day, repo={"archived": True})
+    item = history(tmp_path, "2026-12-01", "2026-12-03")["projects"][0]["items"][0]
+    assert (item["mornings_seen"], item["open"]) == (1, False)
+
+
+def test_without_record_nothing_is_written_and_without_state_nothing_is_added(tmp_path):
+    out = morning(tmp_path, "2026-12-01", record=False, issues=[issue(2)])
+    assert out["seen"] == {"previous": None, "recorded": False} and not (tmp_path / "state").exists()
+    plain = run([hub("Web", "https://github.com/acme/web")],
+                {"repos": {"acme/web": repo_answers(issues=[issue(2)])}}, tmp_path)  # fmt: skip
+    assert "seen" not in plain and set(plain["repos"][0]["look"][0]) == {"kind", "key", "text", "url"}
+
+
+def test_record_needs_state(tmp_path):
+    proc = subprocess.run([sys.executable, str(SCRIPT), "--record"], input="{}", capture_output=True, text=True)
+    assert proc.returncode == 2 and "--state" in proc.stdout
+
+
+def test_history_counts_the_mornings_each_entry_was_seen(tmp_path):
+    morning(tmp_path, "2026-12-01", issues=[issue(2), issue(3)])
+    morning(tmp_path, "2026-12-02", issues=[issue(2)])
+    morning(tmp_path, "2026-12-04", issues=[issue(2), *[issue(n) for n in range(10, 17)]])
+    morning(tmp_path, "2026-12-08", issues=[issue(3)])
+    out = history(tmp_path, "2026-12-01", "2026-12-07")
+    assert out["mornings"] == 3 and [p["project"] for p in out["projects"]] == ["Web"]
+    items = out["projects"][0]["items"]
+    got = {i["text"]: (i["mornings_seen"], i["first"], i["last"], i["open"]) for i in items}
+    assert items[0]["text"] == "#2 I2 (new)" and items[-1]["text"] == "#3 I3 (new)"
+    assert got["#2 I2 (new)"] == (3, "2026-12-01", "2026-12-04", True)
+    assert got["#3 I3 (new)"] == (1, "2026-12-01", "2026-12-01", False)
+    assert got["#16 I16 (new)"] == (1, "2026-12-04", "2026-12-04", True)  # cut by the cap, still counted
+    assert "+3 more" not in got and len(items) == 9
+
+
+def test_history_refuses_a_bad_date(tmp_path):
+    proc = subprocess.run(
+        [str(PROJECTS / "bin" / "synapsidian-projects"), "repo-history", "--state", str(tmp_path),
+         "--since", "monday", "--until", "2026-12-07"],
+        capture_output=True, text=True,
+    )  # fmt: skip
+    assert proc.returncode == 2 and "monday" in proc.stdout

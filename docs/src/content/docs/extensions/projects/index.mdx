@@ -108,6 +108,8 @@ With the add-on installed, [`/synapsidian:morning`](/synapsidian/skills/morning/
 
 The brief points at what is worth a look instead of listing data (D171): a project appears in the **Projects** section only when it has something to look at, such as lesser security alerts, alerts that can't be read (Dependabot or code scanning off), pull requests waiting on you, ready or stuck, open dependency bot PRs, new or flagged issues, unanswered discussions or a milestone due soon. Releases and counts of quiet things stay out. `repo-brief` picks and counts these; the model only words them. Pull requests are never filed as tasks (D96). Without `gh`, or signed out, the `sources:` line says so and the brief goes on. [`project status`](/synapsidian/extensions/projects/project/) shows the same for one project. With synapsidian-work installed too, its brief leaves pull requests to this add-on.
 
+The brief remembers what it saw on earlier mornings (D172), in the add-on's state folder, never the vault. An entry says `new` when it wasn't there on the previous morning, `since <date>` once it has been there two days or more, and `was: …` when its numbers changed since yesterday. A morning that didn't run breaks nothing. A pull request ready to merge, an issue or a discussion still listed after 7 days moves to **Needs attention** with `for <n> days`; alert counts, bot PRs and settings only show their age. The [periodic review](/synapsidian/skills/review/) lists, under each project, what was seen on 3 or more mornings of the period.
+
 ## The `synapsidian-projects` command
 
 | Command | Does |
@@ -119,7 +121,8 @@ The brief points at what is worth a look instead of listing data (D171): a proje
 | `flow --project TITLE [--milestone T \| --change T] [--markdown]` | the Mermaid roadmap, or a milestone's or change's tasks in order |
 | `progress --project TITLE [--since D] [--until D]` | what closed, what is under way or blocked, milestone progress |
 | `architect {apps\|scan} --repo PATH …` | read-only architecture facts of an app |
-| `repo-brief [--since ISO] [--project TITLE]` | what needs you on GitHub in the projects' repositories, read only through `gh` |
+| `repo-brief [--since ISO] [--project TITLE] [--state DIR [--record]]` | what needs you on GitHub in the projects' repositories, read only through `gh`; with `--state`, compared with earlier mornings, which `--record` adds to |
+| `repo-history --state DIR --since DATE --until DATE` | what the morning briefs saw on GitHub in a period, with the number of mornings each item was there |
 | `hook <name>` | steps a core skill adds: `morning`, `review` |
 | `extension` | the extension folder |
 | `section <title>` | one section of the hub template |
