@@ -17,8 +17,10 @@ usage() {
   echo "                                       what closed, what is under way or blocked, the milestones (synapsidian query JSON on stdin)" >&2
   echo "       synapsidian-projects architect {apps --repo PATH | scan --repo PATH --app REL [--last COMMIT] [--branch NAME]}" >&2
   echo "                                       read-only architecture facts of an app" >&2
-  echo "       synapsidian-projects repo-brief [--since ISO] [--project TITLE]" >&2
+  echo "       synapsidian-projects repo-brief [--since ISO] [--project TITLE] [--state DIR [--record]]" >&2
   echo "                                       what needs the user on GitHub in the projects' repositories (synapsidian query JSON on stdin)" >&2
+  echo "       synapsidian-projects repo-history --state DIR --since DATE --until DATE" >&2
+  echo "                                       what the morning briefs saw on GitHub in a period" >&2
   echo "       synapsidian-projects hook <name>      print the steps a core synapsidian skill adds for projects" >&2
   echo "       synapsidian-projects extension        print the extension directory for synapsidian setup" >&2
   echo "       synapsidian-projects section <title>  print one '## <title>' section of the project hub template" >&2
@@ -44,6 +46,7 @@ case "$cmd" in
   progress) exec "$root/scripts/run.sh" "$root/scripts/progress.py" "$@" ;;
   architect) exec "$root/scripts/run.sh" "$root/scripts/architect.py" "$@" ;;
   repo-brief) exec "$root/scripts/run.sh" "$root/scripts/github.py" "$@" ;;
+  repo-history) exec "$root/scripts/run.sh" "$root/scripts/seen.py" history "$@" ;;
   hook)
     name=${1:-}
     case "$name" in

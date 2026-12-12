@@ -5,7 +5,7 @@
 # ///
 """What needs the user on GitHub in the projects' repositories (D168), read only, via `gh`.
 
-  github.py [--since ISO] [--now ISO] [--project TITLE] [--from-json FILE]
+  github.py [--since ISO] [--now ISO] [--project TITLE] [--state DIR [--record]] [--from-json FILE]
 
 Reads `synapsidian query notes --type project` JSON on stdin. A project counts unless its status is
 `done` or `dropped` (so `active` and `paused`); its repository is the hub's `repo`: a github.com URL,
@@ -26,12 +26,18 @@ Per repository, the output holds:
   attention    the items above that need the user today, one line each with exact counts
   look         the rest worth a look, one line each with exact counts (D171); a repository with no
                attention and no look has nothing to show
+               Each entry is {kind, key, text, url}; `key` names the same thing from one morning to the next.
   stats        open issues and pull requests (anyone's), stars, forks, last push
 
 `repos` come busiest first (attention, then look). Alert lists are read in full (paginated).
 
+With --state (the `state` folder `synapsidian note where` prints), every entry also gets `since` and
+`age` from what earlier mornings saw, and a single thing in `look` for ESCALATE_DAYS moves to
+`attention` with `escalated: true` (D172, `seen.py`); `seen` says which morning it compared with.
+--record adds this morning to that history: the only file the script writes.
+
 `gh` missing or not signed in is not an error: `gh` says which, and `repos` is empty. Exit 2 = bad
-input. Nothing is written anywhere; every `gh` call reads.
+input. Every `gh` call reads.
 """
 
 from __future__ import annotations
@@ -46,8 +52,9 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
+import seen
 from projects import fail, link_title
-from repos import canonical, remotes, toplevel
+from repos import canonical, remotes, state_dir, toplevel
 
 MAX_REPOS = 10
 CLOSED = {"done", "dropped"}
@@ -547,17 +554,25 @@ def attention(r: dict[str, Any]) -> list[dict[str, str]]:
     out: list[dict[str, str]] = []
     for e in r["prs"]["escalate"]:
         why = "review waiting" if e["group"] == "waiting_on_me" else ", ".join(e["reasons"])
-        out.append({"kind": "pr", "url": e["url"], "text": f"#{e['number']} {e['title']}: {why}"})
+        out.append({"kind": "pr", "key": e["url"], "url": e["url"], "text": f"#{e['number']} {e['title']}: {why}"})
     for f in r["ci"]["failing"]:
-        out.append({"kind": "ci", "url": f["url"], "text": f"{f['workflow']} failing on {r['ci']['branch']}"})
+        out.append({"kind": "ci", "key": f"ci:{f['workflow']}", "url": f["url"],
+                    "text": f"{f['workflow']} failing on {r['ci']['branch']}"})  # fmt: skip
     if serious_security(r["security"]):
-        out.append({"kind": "security", "url": f"{r['url']}/security", "text": security_text(r["security"])})
+        out.append({"kind": "security", "key": "security", "url": f"{r['url']}/security",
+                    "text": security_text(r["security"])})  # fmt: skip
     for m in r["issues"]["mentions"]:
-        out.append({"kind": "mention", "url": m["url"], "text": f"#{m['number']} {m['title']}: {m['by']} is waiting"})
+        out.append({"kind": "mention", "key": m["url"], "url": m["url"],
+                    "text": f"#{m['number']} {m['title']}: {m['by']} is waiting"})  # fmt: skip
     for m in r["milestones"]:
         if m["overdue"]:
-            out.append({"kind": "milestone", "url": m["url"] or "", "text": f"{m['title']} overdue since {m['due']}"})
+            out.append({"kind": "milestone", "key": milestone_key(m), "url": m["url"] or "",
+                        "text": f"{m['title']} overdue since {m['due']}"})  # fmt: skip
     return out
+
+
+def milestone_key(m: dict[str, Any]) -> str:
+    return m["url"] or f"milestone:{m['title']}"
 
 
 def serious_security(sec: dict[str, Any]) -> bool:
@@ -567,38 +582,43 @@ def serious_security(sec: dict[str, Any]) -> bool:
     return bool(serious or sec["secret_scanning"])
 
 
-def capped(kind: str, items: list[dict[str, str]], url: str) -> list[dict[str, str]]:
+def capped(kind: str, items: list[dict[str, str]], url: str, hidden: list[dict[str, str]]) -> list[dict[str, str]]:
+    """The first LOOK_PER_KIND and a `+n more` line; the cut ones go to `hidden`, so the history keeps them."""
     extra = len(items) - LOOK_PER_KIND
-    more = [{"kind": kind, "url": url, "text": f"+{extra} more"}] if extra > 0 else []
+    more = [{"kind": kind, "key": f"more:{kind}", "url": url, "text": f"+{extra} more"}] if extra > 0 else []
+    hidden += items[LOOK_PER_KIND:]
     return items[:LOOK_PER_KIND] + more
 
 
 def look(r: dict[str, Any]) -> list[dict[str, str]]:
-    """What is worth a look but not urgent; never what `attention` lists. Empty = nothing to show."""
+    """What is worth a look but not urgent; never what `attention` lists. Empty = nothing to show.
+    Entries cut by the cap go to `r["_hidden"]`."""
     out: list[dict[str, str]] = []
+    hidden: list[dict[str, str]] = r.setdefault("_hidden", [])
     url, sec, prs = r["url"], r["security"], r["prs"]
     if not serious_security(sec) and (text := security_text(sec)):
-        out.append({"kind": "security", "url": f"{url}/security", "text": text})
+        out.append({"kind": "security", "key": "security", "url": f"{url}/security", "text": text})
     failed = any(e.startswith("security:") for e in r["errors"])  # a report line, not a missing monitor
     if off := [name for name, key in (("Dependabot", "dependabot"), ("code scanning", "code_scanning"))
                if sec[key] is None and not failed]:  # fmt: skip
-        out.append({"kind": "unmonitored", "url": f"{url}/settings/security_analysis",
+        out.append({"kind": "unmonitored", "key": "unmonitored", "url": f"{url}/settings/security_analysis",
                     "text": f"{' and '.join(off)} not readable: off, or the token may not read it"})  # fmt: skip
     if total := sum((sec.get("code_quality") or {}).values()):
-        out.append({"kind": "code_quality", "url": f"{url}/security",
+        out.append({"kind": "code_quality", "key": "code_quality", "url": f"{url}/security",
                     "text": f"Code quality: {total} findings ({counts_text(sec['code_quality'])})"})  # fmt: skip
 
     def pr(e: dict[str, Any], why: str) -> dict[str, str]:
-        return {"kind": "pr", "url": e["url"], "text": f"#{e['number']} {e['title']}: {why}"}
+        return {"kind": "pr", "key": e["url"], "url": e["url"], "text": f"#{e['number']} {e['title']}: {why}"}
 
     waiting = [e for e in prs["waiting_on_me"] if not e["escalate"]]
     out += capped("review", [{**pr(e, f"review waiting {e['age_workdays']} working days"), "kind": "review"}
-                             for e in waiting], f"{url}/pulls")  # fmt: skip
+                             for e in waiting], f"{url}/pulls", hidden)  # fmt: skip
     mine = [pr(e, "ready to merge") for e in prs["ready"]]
     mine += [pr(e, ", ".join(e["reasons"])) for e in prs["stuck"] if not e["escalate"]]
-    out += capped("pr", mine, f"{url}/pulls")
+    out += capped("pr", mine, f"{url}/pulls", hidden)
     if prs["bots"]:
-        out.append({"kind": "bots", "url": f"{url}/pulls", "text": f"Dependency bot PRs open: {prs['bots']}"})
+        out.append({"kind": "bots", "key": "bots", "url": f"{url}/pulls",
+                    "text": f"Dependency bot PRs open: {prs['bots']}"})  # fmt: skip
 
     assigned = {i["number"] for i in r["issues"]["assigned"]}  # filed as tasks
     listed = {a["url"] for a in r["attention"]}
@@ -610,17 +630,19 @@ def look(r: dict[str, Any]) -> list[dict[str, str]]:
                 continue
             seen.add(i["number"])
             label = f"{why}: {', '.join(i['labels'])}" if why == "flagged" and i["labels"] else why
-            found.append({"kind": "issue", "url": i["url"], "text": f"#{i['number']} {i['title']} ({label})"})
-    out += capped("issue", found, f"{url}/issues")
+            found.append({"kind": "issue", "key": i["url"], "url": i["url"],
+                          "text": f"#{i['number']} {i['title']} ({label})"})  # fmt: skip
+    out += capped("issue", found, f"{url}/issues", hidden)
     quiet = [
-        {"kind": "discussion", "url": d["url"], "text": f"#{d['number']} {d['title']}: no answer"}
+        {"kind": "discussion", "key": d["url"], "url": d["url"], "text": f"#{d['number']} {d['title']}: no answer"}
         for d in r["discussions"] or []
     ]
-    out += capped("discussion", quiet, f"{url}/discussions")
+    out += capped("discussion", quiet, f"{url}/discussions", hidden)
     for m in r["milestones"]:
         if not m["overdue"]:
             done = f"{m['closed']}/{m['open'] + m['closed']} done"
-            out.append({"kind": "milestone", "url": m["url"] or "", "text": f"{m['title']} due {m['due']}, {done}"})
+            out.append({"kind": "milestone", "key": milestone_key(m), "url": m["url"] or "",
+                        "text": f"{m['title']} due {m['due']}, {done}"})  # fmt: skip
     return out
 
 
@@ -679,8 +701,13 @@ def main() -> None:
     parser.add_argument("--since", help="start of the window (ISO), e.g. `synapsidian when done-window`'s start")
     parser.add_argument("--now")
     parser.add_argument("--project", help="only this project (by title)")
+    parser.add_argument("--state", help="`synapsidian note where`'s `state`: compare with earlier mornings")
+    parser.add_argument("--record", action="store_true", help="add this morning to the history (needs --state)")
     parser.add_argument("--from-json", help="tests: canned gh answers instead of gh")
     args = parser.parse_args()
+    if args.record and not args.state:
+        fail(2, "--record needs --state")
+    state = state_dir(args.state) if args.state else None
     since = parse_moment(args.since) if args.since else None
     if args.since and since is None:
         fail(2, f"--since {args.since!r} is not an ISO moment")
@@ -694,13 +721,17 @@ def main() -> None:
     skipped = [{**t, "skipped": f"over the cap of {MAX_REPOS} repositories"} for t in wanted[MAX_REPOS:]]
     wanted = wanted[:MAX_REPOS]
     src: Live = Fixture(args.from_json) if args.from_json else Live()
-    state = src.status() if wanted else "unused"
-    out: dict[str, Any] = {"ok": True, "gh": state, "user": src.user or None, "since": args.since}
-    if state not in {"ok", "unused"}:
+    gh = src.status() if wanted else "unused"
+    out: dict[str, Any] = {"ok": True, "gh": gh, "user": src.user or None, "since": args.since}
+    if gh not in {"ok", "unused"}:
         print(json.dumps({**out, "repos": [], "skipped": skipped, "without_github": without}, ensure_ascii=False))
         return
     with ThreadPoolExecutor(max_workers=4) as pool:
         results = list(pool.map(lambda t: one(src, t, since, now), wanted))
+    if state is not None:
+        out["seen"] = seen.annotate(state, results + skipped, now.date().isoformat(), args.record)
+    for r in results:
+        r.pop("_hidden", None)
     skipped += [r for r in results if "skipped" in r]
     repos = sorted((r for r in results if "skipped" not in r), key=lambda r: (-len(r["attention"]), -len(r["look"])))
     print(json.dumps({**out, "repos": repos, "skipped": skipped, "without_github": without}, ensure_ascii=False))
