@@ -19,9 +19,10 @@ One local marketplace (`.claude-plugin/marketplace.json`, `synapsidian`) with fo
   - Skills: `setup`, `project` (hubs, a read-only repository scan), `milestone` (stages with
     a target date), `decide` (MADR decisions), `map` (Excalidraw mind maps), `spec`, `change`,
     `debug`, `incident` and `architect` (architecture notes, any language, a Vue profile). Its
-    scripts (`scripts/projects.py`, `repos.py`, `maps.py`, `flows.py`, `progress.py`, `architect.py`, `github.py`) never import
+    scripts (`scripts/projects.py`, `repos.py`, `maps.py`, `flows.py`, `progress.py`, `architect.py`, `github.py`, `seen.py`) never import
     `synapsidianlib`. `decision-number`, `map`, `flow`, `progress` and `repo-brief` read `synapsidian query` JSON on
-    stdin; `scan`, `repo` and `architect` read the repository and the add-on's state folder.
+    stdin; `scan`, `repo` and `architect` read the repository and the add-on's state folder;
+    `repo-brief --record` writes the morning history there (D172) and `repo-history` reads it.
   - It only ever reads code repositories, and GitHub only through `gh` (`repo-brief`, D168): the
     projects' repositories in the morning brief (`hook morning`) and in `project status`.
 - `plugins/synapsidian-dock/`: the dock add-on (D156, D163), a Claude Code mod
@@ -77,8 +78,8 @@ a personal vault with no job, no team and no Jira, must get a plugin that fits t
     `extend:` of a type nothing defines is skipped (D106).
   - Core skills reach an add-on only through `command -v <add-on>` and `<add-on> hook <name>` (a
     printed reference): `synapsidian-work hook morning|meetings|review|schedule`,
-    `synapsidian-projects hook morning|review`. The direct calls, both from those printed hooks, are
-    `synapsidian-projects progress` in `review` and `synapsidian-projects repo-brief` in `morning`. Where options are needed, the hook says to invoke a synapsidian-work skill, since only
+    `synapsidian-projects hook morning|review`. The direct calls, all from those printed hooks, are
+    `synapsidian-projects progress` and `repo-history` in `review` and `synapsidian-projects repo-brief` in `morning`. Where options are needed, the hook says to invoke a synapsidian-work skill, since only
     synapsidian-work's skills see its `${user_config.*}`.
   - Add-on skills call the core through `synapsidian ...` on PATH and read core references with
     `synapsidian ref <name>`; `${CLAUDE_PLUGIN_ROOT}` in an add-on skill is that add-on's root. Each
