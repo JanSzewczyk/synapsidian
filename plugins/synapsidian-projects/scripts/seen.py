@@ -13,8 +13,9 @@ a ready phrase: `new`, `since <date>`, `for <n> days` (an entry moved to attenti
 ESCALATE_DAYS) or `was: <yesterday's text>`. With `--record` it adds this morning to the file.
 
 An entry's run of mornings goes on while it was there on the previous recorded morning, so a morning
-with no run breaks nothing; its age is counted in calendar days. A repository that couldn't be read
-in full keeps what the previous morning saw. Days and entries older than KEEP_DAYS are dropped.
+with no run breaks nothing; its age is counted in calendar days. A repository read only
+in part keeps what the previous morning saw from the parts it couldn't read; a skipped one keeps
+nothing. Days and entries older than KEEP_DAYS are dropped. `+n more` lines get no `age`.
 The file sits under the core's `state` folder, which git never tracks.
 
 `history` prints, per project, the entries seen on the recorded mornings between --since and
@@ -40,6 +41,15 @@ KEEP_DAYS = 120
 ESCALATE_DAYS = 7
 SINCE_DAYS = 2
 ESCALATING = {"pr", "review", "issue", "discussion"}  # single things; counts and settings only age
+# repo-brief's parts (its `errors` name them) and the kinds of entry each one gives
+PART_KINDS = {
+    "prs": {"pr", "review", "bots"},
+    "issues": {"issue", "mention"},
+    "ci": {"ci"},
+    "security": {"security", "unmonitored", "code_quality"},
+    "discussions": {"discussion"},
+    "milestones": {"milestone"},
+}
 
 
 def seen_file(state: Path) -> Path:
@@ -102,7 +112,7 @@ def age_text(item: dict[str, Any], today: str, prev: str | None, escalated: bool
     if escalated:
         parts.append(f"for {days} days")
     elif item["first"] == today:
-        parts.append("new" if prev else "")
+        parts.append("new" if prev and "(new)" not in (item.get("text") or "") else "")  # an issue's text says it
     elif days >= SINCE_DAYS:
         parts.append(f"since {item['first']}")
     if item.get("before") and item["before"] != item.get("text"):
@@ -144,14 +154,19 @@ def annotate(state: Path, results: list[dict[str, Any]], today: str, record: boo
         for part in ("attention", "look"):
             for entry in repo[part]:
                 item = stepped.get(item_id(name, entry.get("key") or ""))
-                if item:
+                if item and not entry["key"].startswith("more:"):
                     entry["age"] = age_text(item, today, prev, bool(entry.get("escalated")))
     if not record:
         return {"previous": prev, "recorded": False}
-    # A repository read only in part (or not at all) keeps what the previous morning saw of it.
-    partial = {r["repo"] for r in results if r.get("repo") and (r.get("errors") or "skipped" in r)}
+    # A part of a repository that couldn't be read keeps what the previous morning saw of it. A skipped
+    # repository (archived, over the cap, not readable) keeps nothing: it is no longer watched.
+    unread: dict[str, set[str]] = {}
+    for r in results:
+        for error in r.get("errors") or []:
+            unread.setdefault(r.get("repo") or "", set()).update(PART_KINDS.get(error.split(":", 1)[0], set()))
     for iid, item in items.items():
-        if iid not in stepped and item.get("repo") in partial and prev in (item.get("seen") or []):
+        if (iid not in stepped and item.get("kind") in unread.get(item.get("repo") or "", set())
+                and prev in (item.get("seen") or [])):  # fmt: skip
             stepped[iid] = {**item, "seen": sorted({*item["seen"], today})}
     items.update(stepped)
     cutoff = (dt.date.fromisoformat(today) - dt.timedelta(days=KEEP_DAYS)).isoformat()

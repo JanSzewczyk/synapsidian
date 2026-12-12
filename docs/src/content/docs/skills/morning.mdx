@@ -81,7 +81,7 @@ synapsidian query resurface --remember
 synapsidian query stale --remember
 synapsidian note new --type task --field source=email ...   # unless mail is skipped
 synapsidian-projects hook morning                           # with synapsidian-projects
-synapsidian-projects repo-brief --since <start>             # GitHub, read only
+synapsidian-projects repo-brief --since <start> --state <state> --record   # GitHub read only; history kept under <state>
 synapsidian block set --file "Daily/<today>.md" --name brief | agenda | overnight
 synapsidian commit --skill morning --message "brief <today>, <n> tasks filed, <n> meetings" ...
 ```
