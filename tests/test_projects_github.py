@@ -298,6 +298,21 @@ def issue(number: int, **over: object) -> dict:
     return base | over
 
 
+def bug(number: int) -> dict:
+    """An old issue labelled as a bug: listed as flagged, never as new."""
+    return issue(number, labels=[{"name": "Bug"}], createdAt="2026-10-01T10:00Z")
+
+
+def history(tmp_path: Path, since: str, until: str) -> dict:
+    proc = subprocess.run(
+        [str(PROJECTS / "bin" / "synapsidian-projects"), "repo-history", "--state", str(tmp_path / "state"),
+         "--since", since, "--until", until],
+        capture_output=True, text=True,
+    )  # fmt: skip
+    assert proc.returncode == 0, proc.stderr
+    return json.loads(proc.stdout)
+
+
 def morning(tmp_path: Path, day: str, record: bool = True, **answers: object) -> dict:
     state = tmp_path / "state"
     args = ["--now", f"{day}T09:00+01:00", "--state", str(state), *(["--record"] if record else [])]
@@ -313,30 +328,31 @@ def test_the_first_morning_marks_nothing_new_and_the_next_one_does(tmp_path):
     first = morning(tmp_path, "2026-12-01", issues=[issue(2)])
     assert first["seen"] == {"previous": None, "recorded": True}
     assert ages(first) == {"#2 I2 (new)": ""} and first["repos"][0]["look"][0]["since"] == "2026-12-01"
-    second = morning(tmp_path, "2026-12-02", issues=[issue(2), issue(3)])
+    second = morning(tmp_path, "2026-12-02", issues=[issue(2), bug(3), issue(4)])
     assert second["seen"]["previous"] == "2026-12-01"
-    assert ages(second) == {"#2 I2 (new)": "", "#3 I3 (new)": "new"}
+    # an issue opened since the last run already says (new) in its text: no second "new"
+    assert ages(second) == {"#2 I2 (new)": "", "#3 I3 (flagged: Bug)": "new", "#4 I4 (new)": ""}
     # 2026-12-03 had no morning run: the run goes on, counted in calendar days
-    fourth = morning(tmp_path, "2026-12-04", issues=[issue(2), issue(3)])
-    assert ages(fourth) == {"#2 I2 (new)": "since 2026-12-01", "#3 I3 (new)": "since 2026-12-02"}
+    fourth = morning(tmp_path, "2026-12-04", issues=[issue(2), bug(3)])
+    assert ages(fourth) == {"#2 I2 (new)": "since 2026-12-01", "#3 I3 (flagged: Bug)": "since 2026-12-02"}
 
 
 def test_an_entry_missing_one_morning_starts_again(tmp_path):
-    morning(tmp_path, "2026-12-01", issues=[issue(2)])
+    morning(tmp_path, "2026-12-01", issues=[bug(2)])
     morning(tmp_path, "2026-12-02", issues=[])
-    again = morning(tmp_path, "2026-12-03", issues=[issue(2)])
-    assert ages(again) == {"#2 I2 (new)": "new"} and again["repos"][0]["look"][0]["since"] == "2026-12-03"
+    again = morning(tmp_path, "2026-12-03", issues=[bug(2)])
+    assert ages(again) == {"#2 I2 (flagged: Bug)": "new"} and again["repos"][0]["look"][0]["since"] == "2026-12-03"
 
 
 def test_a_second_run_the_same_morning_changes_nothing(tmp_path):
     morning(tmp_path, "2026-12-01", issues=[issue(2)], dependabot=alerts("low"))
-    once = morning(tmp_path, "2026-12-02", issues=[issue(2), issue(3)], dependabot=alerts("low", "low"))
-    twice = morning(tmp_path, "2026-12-02", issues=[issue(2), issue(3)], dependabot=alerts("low", "low"))
+    once = morning(tmp_path, "2026-12-02", issues=[issue(2), bug(3)], dependabot=alerts("low", "low"))
+    twice = morning(tmp_path, "2026-12-02", issues=[issue(2), bug(3)], dependabot=alerts("low", "low"))
     assert ages(once) == ages(twice)
     assert ages(once) == {
         "Security: Dependabot low 2": "was: Security: Dependabot low 1",
         "#2 I2 (new)": "",
-        "#3 I3 (new)": "new",
+        "#3 I3 (flagged: Bug)": "new",
     }
 
 
@@ -367,6 +383,8 @@ def test_an_entry_cut_by_the_cap_keeps_its_run(tmp_path):
     morning(tmp_path, "2026-12-01", issues=[issue(n) for n in range(2, 9)])
     later = morning(tmp_path, "2026-12-03", issues=[issue(n) for n in range(5, 9)])
     assert ages(later)["#7 I7 (new)"] == "since 2026-12-01"
+    capped_again = morning(tmp_path, "2026-12-04", issues=[issue(n) for n in range(2, 10)])
+    assert ages(capped_again)["+3 more"] is None  # a count line gets no age
 
 
 def test_a_repository_read_in_part_keeps_what_the_previous_morning_saw(tmp_path):
@@ -374,6 +392,21 @@ def test_a_repository_read_in_part_keeps_what_the_previous_morning_saw(tmp_path)
     morning(tmp_path, "2026-12-02", issues="error")
     back = morning(tmp_path, "2026-12-03", issues=[issue(2)])
     assert ages(back) == {"#2 I2 (new)": "since 2026-12-01"}
+
+
+def test_a_failing_part_keeps_only_its_own_entries(tmp_path):
+    morning(tmp_path, "2026-12-01", issues=[bug(2)], mine=[], open_prs=[{"author": {"login": "dependabot"}}])
+    morning(tmp_path, "2026-12-02", issues=[], mine="error")  # the issue closed, the PR read failed
+    got = {i["text"]: i["mornings_seen"] for i in history(tmp_path, "2026-12-01", "2026-12-02")["projects"][0]["items"]}
+    assert got == {"#2 I2 (flagged: Bug)": 1, "Dependency bot PRs open: 1": 2}
+
+
+def test_a_skipped_repository_is_no_longer_watched(tmp_path):
+    morning(tmp_path, "2026-12-01", issues=[bug(2)])
+    for day in ("2026-12-02", "2026-12-03"):
+        morning(tmp_path, day, repo={"archived": True})
+    item = history(tmp_path, "2026-12-01", "2026-12-03")["projects"][0]["items"][0]
+    assert (item["mornings_seen"], item["open"]) == (1, False)
 
 
 def test_without_record_nothing_is_written_and_without_state_nothing_is_added(tmp_path):
@@ -394,13 +427,7 @@ def test_history_counts_the_mornings_each_entry_was_seen(tmp_path):
     morning(tmp_path, "2026-12-02", issues=[issue(2)])
     morning(tmp_path, "2026-12-04", issues=[issue(2), *[issue(n) for n in range(10, 17)]])
     morning(tmp_path, "2026-12-08", issues=[issue(3)])
-    proc = subprocess.run(
-        [str(PROJECTS / "bin" / "synapsidian-projects"), "repo-history", "--state", str(tmp_path / "state"),
-         "--since", "2026-12-01", "--until", "2026-12-07"],
-        capture_output=True, text=True,
-    )  # fmt: skip
-    assert proc.returncode == 0, proc.stderr
-    out = json.loads(proc.stdout)
+    out = history(tmp_path, "2026-12-01", "2026-12-07")
     assert out["mornings"] == 3 and [p["project"] for p in out["projects"]] == ["Web"]
     items = out["projects"][0]["items"]
     got = {i["text"]: (i["mornings_seen"], i["first"], i["last"], i["open"]) for i in items}
