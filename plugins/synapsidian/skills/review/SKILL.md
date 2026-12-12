@@ -1,7 +1,7 @@
 ---
 name: review
 description: Periodic vault review - weekly every Friday, monthly on the last Friday of the month, quarterly on the last Friday of the quarter - summarising what got done, decisions and open threads, plus a safe health pass; saves a review note. Use when the scheduled run fires or the user asks for a review ("weekly review", "przegląd tygodnia").
-allowed-tools: Bash(synapsidian *) Bash(command -v synapsidian-work) Bash(synapsidian-work hook *) Bash(command -v synapsidian-projects) Bash(synapsidian-projects hook *) Bash(synapsidian-projects progress *) Read Grep Glob
+allowed-tools: Bash(synapsidian *) Bash(command -v synapsidian-work) Bash(synapsidian-work hook *) Bash(command -v synapsidian-projects) Bash(synapsidian-projects hook *) Bash(synapsidian-projects progress *) Bash(synapsidian-projects repo-history *) Read Grep Glob
 argument-hint: "[week|month|quarter] [YYYY-MM-DD]"
 ---
 

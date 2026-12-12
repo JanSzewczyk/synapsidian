@@ -387,3 +387,34 @@ def test_without_record_nothing_is_written_and_without_state_nothing_is_added(tm
 def test_record_needs_state(tmp_path):
     proc = subprocess.run([sys.executable, str(SCRIPT), "--record"], input="{}", capture_output=True, text=True)
     assert proc.returncode == 2 and "--state" in proc.stdout
+
+
+def test_history_counts_the_mornings_each_entry_was_seen(tmp_path):
+    morning(tmp_path, "2026-12-01", issues=[issue(2), issue(3)])
+    morning(tmp_path, "2026-12-02", issues=[issue(2)])
+    morning(tmp_path, "2026-12-04", issues=[issue(2), *[issue(n) for n in range(10, 17)]])
+    morning(tmp_path, "2026-12-08", issues=[issue(3)])
+    proc = subprocess.run(
+        [str(PROJECTS / "bin" / "synapsidian-projects"), "repo-history", "--state", str(tmp_path / "state"),
+         "--since", "2026-12-01", "--until", "2026-12-07"],
+        capture_output=True, text=True,
+    )  # fmt: skip
+    assert proc.returncode == 0, proc.stderr
+    out = json.loads(proc.stdout)
+    assert out["mornings"] == 3 and [p["project"] for p in out["projects"]] == ["Web"]
+    items = out["projects"][0]["items"]
+    got = {i["text"]: (i["mornings_seen"], i["first"], i["last"], i["open"]) for i in items}
+    assert items[0]["text"] == "#2 I2 (new)" and items[-1]["text"] == "#3 I3 (new)"
+    assert got["#2 I2 (new)"] == (3, "2026-12-01", "2026-12-04", True)
+    assert got["#3 I3 (new)"] == (1, "2026-12-01", "2026-12-01", False)
+    assert got["#16 I16 (new)"] == (1, "2026-12-04", "2026-12-04", True)  # cut by the cap, still counted
+    assert "+3 more" not in got and len(items) == 9
+
+
+def test_history_refuses_a_bad_date(tmp_path):
+    proc = subprocess.run(
+        [str(PROJECTS / "bin" / "synapsidian-projects"), "repo-history", "--state", str(tmp_path),
+         "--since", "monday", "--until", "2026-12-07"],
+        capture_output=True, text=True,
+    )  # fmt: skip
+    assert proc.returncode == 2 and "monday" in proc.stdout

@@ -18,8 +18,9 @@ in full keeps what the previous morning saw. Days and entries older than KEEP_DA
 The file sits under the core's `state` folder, which git never tracks.
 
 `history` prints, per project, the entries seen on the recorded mornings between --since and
---until: `mornings_seen` of `mornings`, `first`, `last`, `open` (still there on the window's last
-morning), busiest first. It reads no GitHub and no stdin. Exit 2 = bad input.
+--until: `mornings_seen` of `mornings`, `first` (the start of the run of mornings it was in, or its
+first morning in the window), `last`, `open` (still there on the window's last morning), busiest first.
+It reads no GitHub and no stdin. Exit 2 = bad input.
 """
 
 from __future__ import annotations
@@ -184,7 +185,8 @@ def history(state: Path, since: str, until: str) -> dict[str, Any]:
                 "kind": item.get("kind"),
                 "text": item.get("text"),
                 "url": item.get("url"),
-                "first": item.get("first"),
+                # the start of its run of mornings, unless that run began after the window
+                "first": item["first"] if item.get("first") and item["first"] <= days[-1] else days[0],
                 "last": days[-1],
                 "mornings_seen": len(days),
                 "open": last in days,
