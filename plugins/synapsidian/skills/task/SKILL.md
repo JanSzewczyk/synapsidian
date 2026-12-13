@@ -1,6 +1,6 @@
 ---
 name: task
-description: Add, update, close, refine or list tasks (Tn notes with status, priority, due date and project). Use when the user wants something on their task list or asks what's on it ("add a task", "remind me to", "close T12", "refine T12", "dodaj zadanie", "co mam na dziś").
+description: Add, update, close, refine or list tasks (Tn notes with status, priority, due date and project). Use when the user wants something on their task list or asks what's on it ("add a task", "remind me to", "close T12", "dodaj zadanie", "doprecyzuj T12", "co mam na dziś").
 allowed-tools: Bash(synapsidian *) Read Grep Glob WebSearch WebFetch Bash(command -v synapsidian-projects) Bash(synapsidian-projects hook *) Bash(synapsidian-projects repo resolve *)
 argument-hint: "add <what> [due <date>] [priority] [project] | done <Tn> | update <Tn> ... | refine <Tn> | list [today|overdue|week|project <name>]"
 ---
