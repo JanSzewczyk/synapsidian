@@ -81,6 +81,8 @@ types:
       goal: {kind: link}
       # D144: the tasks that must be done first. While one of them is open, this one is blocked.
       blocked_by: {kind: links}
+      # D173: the day the task was found ready to implement, by `task add` or `task refine`.
+      refined: {kind: date}
 
   person:
     folder: People

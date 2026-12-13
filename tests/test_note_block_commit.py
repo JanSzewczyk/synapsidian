@@ -691,3 +691,20 @@ def test_a_schema_of_the_wrong_shape_is_a_json_answer_too(run, vault):
         (folder / "schema.yaml").write_text(text)
         code, out = run("note", "set", "--file", task["rel"], "--field", "due=", vault=vault)
         assert code == 2 and out["ok"] is False and "has the wrong shape" in out["error"], out
+
+
+def test_refine_marks_a_task_ready_and_writes_its_sections_before_the_log(run, vault):
+    """D173: `refined` is a date on a task, and refine's sections land before the Log, in the order filled."""
+    _, task = run("note", "new", "--type", "task", "--title", "Improve the onboarding", "--field", "summary=s",
+                  vault=vault)  # fmt: skip
+    assert run("note", "set", "--file", task["rel"], "--field", "refined=soon", vault=vault)[0] == 2
+    assert run("note", "set", "--file", task["rel"], "--field", "refined=2026-12-13", vault=vault)[0] == 0
+    sections = ("Goal", "Current state", "Scope", "Done when", "Approach", "Open questions")
+    for title in sections:
+        code, out = run("note", "fill", "--file", task["rel"], "--section", title, "--before", "Log",
+                        stdin=f"{title} text", vault=vault)  # fmt: skip
+        assert code == 0 and out["status"] == "added", out
+    text = (vault / task["rel"]).read_text()
+    assert str(frontmatter.parse(text).meta["refined"]) == "2026-12-13"
+    order = [text.index(f"## {title}\n") for title in ("Context", *sections, "Log")]
+    assert order == sorted(order)

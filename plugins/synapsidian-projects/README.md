@@ -35,7 +35,7 @@ Setup installs the schema extension into the vault (`.synapsidian/extensions/syn
 | **debug** | `/synapsidian-projects:debug`: keep a bug investigation: symptom, repro, what was tried, root cause, fix; closed as fixed or wontfix with a line on the hub |
 | **incident** | `/synapsidian-projects:incident`: write a blameless postmortem: summary, timeline, impact, root cause, what went well, action items filed as tasks; draft until you make it final |
 
-Tasks in a project are `/synapsidian:task` with the project; the weekly `/synapsidian:review` adds a line per active project.
+Tasks in a project are `/synapsidian:task` with the project; the weekly `/synapsidian:review` adds a line per active project. `/synapsidian:task refine` on a project's task runs `synapsidian-projects hook refine`, which finds the hub's repository on this device (`repo resolve`) and reads its code, read only.
 
 `/synapsidian:morning` runs `synapsidian-projects hook morning`: `synapsidian-projects repo-brief` reads the GitHub repository of every project that isn't done or dropped (the hub's `repo`; archived repositories skipped) and the brief gets a **Projects** section naming only the projects with something to look at, failing CI, critical or high alerts, escalated PRs and unanswered mentions under Needs attention, merged PRs under Done, and issues assigned to you filed as tasks (`source: github`). Pull requests are never filed. Each entry says whether it is new or since when, and a single thing still listed after a week moves to Needs attention; `/synapsidian:review` lists what kept coming back (`repo-history`). `github` in the core's `morning_skip` turns it off.
 
