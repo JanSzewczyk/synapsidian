@@ -9,6 +9,39 @@ The sections before synapsidian-dock 0.6.0 were reconstructed from git history o
 commits that changed each plugin's version; some versions in between had no release commit of their
 own and are folded into the next one.
 
+## [0.39.0 synapsidian] — 2026-12-13
+
+### Added
+
+- `/synapsidian:task refine <Tn>` makes a task ready to implement: it researches the task in the vault, the code (read only) and the web for the gaps, asks the open questions, and writes Goal, Current state, Scope, Done when, Approach and Open questions into the task, each requirement with its source. A second run replaces the sections (D173).
+- A task field `refined`: the day the task was found ready to implement.
+
+### Changed
+
+- `task add` checks whether a new task is ready as it stands: a ready one gets `refined` set to today, the rest end with a pointer to `task refine`. Asked to research the new task, it refines it at once.
+
+## [0.17.0 synapsidian-projects] — 2026-12-13
+
+### Added
+
+- `synapsidian-projects hook refine`: `task refine` on a project's task finds the hub's repository on this device and reads its code, read only (needs synapsidian 0.39.0).
+
+### Changed
+
+- Requires synapsidian ~0.39.0.
+
+## [0.9.2 synapsidian-work] — 2026-12-13
+
+### Changed
+
+- Requires synapsidian ~0.39.0.
+
+## [0.9.4 synapsidian-dock] — 2026-12-13
+
+### Changed
+
+- Requires synapsidian ~0.39.0.
+
 ## [0.16.0 synapsidian-projects] — 2026-12-12
 
 ### Added
