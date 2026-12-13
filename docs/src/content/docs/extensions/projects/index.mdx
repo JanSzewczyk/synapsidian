@@ -110,6 +110,16 @@ The brief points at what is worth a look instead of listing data (D171): a proje
 
 The brief remembers what it saw on earlier mornings (D172), in the add-on's state folder, never the vault. An entry says `new` when it wasn't there on the previous morning, `since <date>` once it has been there two days or more, and `was: …` when its numbers changed since yesterday. A morning that didn't run breaks nothing. A pull request ready to merge, an issue or a discussion still listed after 7 days moves to **Needs attention** with `for <n> days`; alert counts, bot PRs and settings only show their age. The [periodic review](/synapsidian/skills/review/) lists, under each project, what was seen on 3 or more mornings of the period.
 
+## Repositories in the evening devlog
+
+[`/synapsidian:evening`](/synapsidian/skills/evening/) runs `synapsidian-projects hook evening`, so the day's devlog also says what you did in the `repo` of every `active` project (D174). `repo-log` reads only:
+
+- your commits of the day (by the clone's `user.email`, any branch, merges left out, narrowed to the hub's `path`) from this device's clone, without fetching;
+- your pull requests merged that day, through `gh`; a commit that only repeats one is left out;
+- without a clone, your commits on the default branch, through `gh`.
+
+A clone under the core's `session_exclude_paths` is not read. Without `gh`, or without a clone of a repository that isn't on GitHub, the report says so and the run goes on.
+
 ## The `synapsidian-projects` command
 
 | Command | Does |
@@ -123,8 +133,9 @@ The brief remembers what it saw on earlier mornings (D172), in the add-on's stat
 | `architect {apps\|scan} --repo PATH …` | read-only architecture facts of an app |
 | `repo-brief [--since ISO] [--project TITLE] [--state DIR [--record]]` | what needs you on GitHub in the projects' repositories, read only through `gh`; with `--state`, compared with earlier mornings, which `--record` adds to |
 | `repo-history --state DIR --since DATE --until DATE` | what the morning briefs saw on GitHub in a period, with the number of mornings each item was there |
-| `hook <name>` | steps a core skill adds: `morning`, `review`, `refine` |
+| `repo-log [--date D] [--state DIR] [--exclude PATH …]` | your commits and merged pull requests of a day in the active projects, read only |
+| `hook <name>` | steps a core skill adds: `morning`, `evening`, `review`, `refine` |
 | `extension` | the extension folder |
 | `section <title>` | one section of the hub template |
 
-`decision-number`, `map`, `flow`, `progress` and `repo-brief` read `synapsidian query notes` JSON on stdin; the add-on's scripts never import the core's code.
+`decision-number`, `map`, `flow`, `progress`, `repo-brief` and `repo-log` read `synapsidian query notes` JSON on stdin; the add-on's scripts never import the core's code.

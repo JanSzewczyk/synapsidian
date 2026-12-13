@@ -19,10 +19,11 @@ One local marketplace (`.claude-plugin/marketplace.json`, `synapsidian`) with fo
   - Skills: `setup`, `project` (hubs, a read-only repository scan), `milestone` (stages with
     a target date), `decide` (MADR decisions), `map` (Excalidraw mind maps), `spec`, `change`,
     `debug`, `incident` and `architect` (architecture notes, any language, a Vue profile). Its
-    scripts (`scripts/projects.py`, `repos.py`, `maps.py`, `flows.py`, `progress.py`, `architect.py`, `github.py`, `seen.py`) never import
+    scripts (`scripts/projects.py`, `repos.py`, `maps.py`, `flows.py`, `progress.py`, `architect.py`, `github.py`, `seen.py`, `repolog.py`) never import
     `synapsidianlib`. `decision-number`, `map`, `flow`, `progress` and `repo-brief` read `synapsidian query` JSON on
     stdin; `scan`, `repo` and `architect` read the repository and the add-on's state folder;
-    `repo-brief --record` writes the morning history there (D172) and `repo-history` reads it.
+    `repo-brief --record` writes the morning history there (D172) and `repo-history` reads it; `repo-log`
+    reads the day's commits and merged pull requests for the evening devlog (`hook evening`, D174).
   - It only ever reads code repositories, and GitHub only through `gh` (`repo-brief`, D168): the
     projects' repositories in the morning brief (`hook morning`) and in `project status`, and a task's
     project code for `/synapsidian:task refine` (`hook refine`, D173).
@@ -79,8 +80,8 @@ a personal vault with no job, no team and no Jira, must get a plugin that fits t
     `extend:` of a type nothing defines is skipped (D106).
   - Core skills reach an add-on only through `command -v <add-on>` and `<add-on> hook <name>` (a
     printed reference): `synapsidian-work hook morning|meetings|review|schedule`,
-    `synapsidian-projects hook morning|review|refine`. The direct calls, all from those printed hooks, are
-    `synapsidian-projects progress` and `repo-history` in `review`, `synapsidian-projects repo-brief` in `morning`
+    `synapsidian-projects hook morning|evening|review|refine`. The direct calls, all from those printed hooks, are
+    `synapsidian-projects repo-log` in `evening`, `synapsidian-projects progress` and `repo-history` in `review`, `synapsidian-projects repo-brief` in `morning`
     and `synapsidian-projects repo resolve` in `task refine`. Where options are needed, the hook says to invoke a synapsidian-work skill, since only
     synapsidian-work's skills see its `${user_config.*}`.
   - Add-on skills call the core through `synapsidian ...` on PATH and read core references with
