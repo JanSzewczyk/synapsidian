@@ -28,7 +28,7 @@ Inspired by [eugeniughelbur/obsidian-second-brain](https://github.com/eugeniughe
 
 ### 📓 Capture and notes
 
-- **✍️ [Daily notes, tasks and meetings](plugins/synapsidian/README.md)** — `daily`, `task` and `meeting` skills, with meeting notes importable from Gemini notes
+- **✍️ [Daily notes, tasks and meetings](plugins/synapsidian/README.md)** — `daily`, `task` and `meeting` skills, with meeting notes importable from Gemini notes; `task refine` researches a task and writes its scope and done-when so it is ready to implement
 - **📥 [Inbox capture](plugins/synapsidian/README.md)** — a prompt starting with `>>` goes to the vault's Inbox instead of to Claude
 - **💾 [Save from conversations](plugins/synapsidian/README.md)** — the `save` and `capture` skills file what a session produced
 - **📚 [Ingest sources](plugins/synapsidian/README.md)** — web articles, YouTube videos, PDF, DOCX and PPTX files, Confluence pages, pasted text and images, each kept verbatim in `Sources/`

@@ -876,6 +876,24 @@ def test_the_review_hook_prints_its_steps_and_the_core_review_may_run_each_comma
     assert "`synapsidian note where` lists `synapsidian-projects`" in review  # only with the extension installed
 
 
+def test_the_refine_hook_prints_its_steps_and_the_core_task_skill_may_run_each_command_in_them():
+    """D173: `task refine` reads the hub's repository through the hook; `repo resolve` is the one direct
+    call it may make (not `repo bind` or `forget`), and it reads the hook only with the extension set up."""
+    proc = bin_run("hook", "refine")
+    assert proc.returncode == 0 and "synapsidian-projects repo resolve --state" in proc.stdout
+    assert "${CLAUDE_PLUGIN_ROOT}" not in proc.stdout
+    named = set(re.findall(r"synapsidian-projects (\w[\w-]*)(?: (\w[\w-]*))?", proc.stdout))
+    assert ("repo", "resolve") in named and named <= {("repo", "resolve"), ("hook", "refine")}
+
+    task = (PROJECTS.parent / "synapsidian" / "skills" / "task" / "SKILL.md").read_text()
+    refine = (PROJECTS.parent / "synapsidian" / "references" / "task-refine.md").read_text()
+    allowed = frontmatter.parse(task).meta["allowed-tools"]
+    assert "Bash(command -v synapsidian-projects)" in allowed and "Bash(synapsidian-projects hook *)" in allowed
+    assert "Bash(synapsidian-projects repo resolve *)" in allowed
+    assert "Bash(synapsidian-projects repo *)" not in allowed  # no bind or forget from the core
+    assert "`synapsidian note where` lists `synapsidian-projects`" in refine  # only with the extension installed
+
+
 def test_command_line_refuses_what_it_does_not_know():
     assert bin_run("extension").stdout.strip() == str(PROJECTS / "extension")
     assert bin_run("section", "Nope").returncode == 2
