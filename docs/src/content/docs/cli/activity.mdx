@@ -1,0 +1,41 @@
+---
+title: synapsidian activity
+description: What happened in the vault on one day besides Claude Code sessions.
+---
+
+```bash
+synapsidian activity [--date YYYY-MM-DD]
+synapsidian activity days [--today YYYY-MM-DD]
+synapsidian activity mark [--date YYYY-MM-DD]
+```
+
+The [evening run](/synapsidian/skills/evening/) uses it so the devlog holds more than Claude Code sessions (D174). `--date` defaults to today.
+
+## A day
+
+Prints one JSON object; it writes nothing.
+
+| Key | Holds |
+| --- | --- |
+| `tasks` | tasks with that `done_on`, archived ones included |
+| `meetings` | meeting notes of that `date` that were written in: a skeleton the morning run or `meeting` made counts only once it changed |
+| `captures` | captures made that day; `summary` is their first line |
+| `notes` | notes created or edited outside synapsidian, each with `type` and `change` (`created`, `edited`), at most 30 (`more` counts the rest) |
+| `off_record` | the `session_exclude_paths` folders, for whoever reads other sources of the day |
+
+Each item is `{title, rel, summary, in_devlog}`. `in_devlog` marks what the day's devlog already names, by its link or a task's id.
+
+"Outside synapsidian" means a commit whose subject is not `synapsidian(...)`, such as Obsidian Git's or your own, and, for today, files not committed yet. So no run's own commit counts, and neither does a file Obsidian Git committed for a run.
+
+Left out: daily, devlog, review and source notes, `Archive/` edits, app folders, and the paths `About.md` [protects](/synapsidian/concepts/privacy/). A note only moved is not an edit.
+
+## days and mark
+
+`days` lists every day from the last marked one (inclusive) to today, at most 7; without a mark, today only. `mark` records that a day has been looked at; it only moves forward. The mark is in the vault's git folder (`.git/synapsidian/activity-mark`).
+
+## Exit codes
+
+| Code | Means |
+| --- | --- |
+| `2` | no vault, or a bad date |
+| `5` | the day's devlog block is broken |
