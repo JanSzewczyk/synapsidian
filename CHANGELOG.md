@@ -9,6 +9,38 @@ The sections before synapsidian-dock 0.6.0 were reconstructed from git history o
 commits that changed each plugin's version; some versions in between had no release commit of their
 own and are folded into the next one.
 
+## [0.40.0 synapsidian] — 2026-12-13
+
+### Added
+
+- `synapsidian activity`: the day's work outside Claude Code sessions (tasks closed, meeting notes written in, captures, notes changed outside synapsidian), plus `days` and `mark`.
+
+### Changed
+
+- The evening devlog also holds that work, one bullet per piece of work, and days without a session are processed too (D174).
+
+## [0.18.0 synapsidian-projects] — 2026-12-13
+
+### Added
+
+- The evening devlog gets your commits and merged pull requests in every active project's `repo`, read only (`repo-log`, `hook evening`; needs synapsidian 0.40.0).
+
+### Changed
+
+- Requires synapsidian ~0.40.0.
+
+## [0.9.3 synapsidian-work] — 2026-12-13
+
+### Changed
+
+- Requires synapsidian ~0.40.0.
+
+## [0.9.5 synapsidian-dock] — 2026-12-13
+
+### Changed
+
+- Requires synapsidian ~0.40.0.
+
 ## [0.39.0 synapsidian] — 2026-12-13
 
 ### Added
