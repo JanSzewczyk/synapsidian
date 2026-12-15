@@ -62,7 +62,7 @@ The run times are defaults; `/synapsidian:schedule` sets them and you can move t
 ## Hooks
 
 - At session start, a short brief of who you are and what's due.
-- Every finished session is queued for the evening run (`<vault>/.git/synapsidian/session-queue.jsonl`).
+- Every finished session is queued for the evening run (`<vault>/.git/synapsidian/session-queue.jsonl`); `synapsidian sessions status` shows what is still waiting, and the evening run trims rows older than 14 days.
 - After each turn, in the background, the tasks the session works on (its name or branch holds `Tn`, a `[[Tn ...]]` link, `/command Tn`) become `doing`, get their pull requests logged, and show in the daily note's Tasks block.
 - A `>>` prompt is captured to the Inbox.
 - A schema warning when a note is written with missing or invalid fields.

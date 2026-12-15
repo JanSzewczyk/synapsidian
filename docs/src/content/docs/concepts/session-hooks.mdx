@@ -34,7 +34,7 @@ With no vault configured the hook prints nothing, so a missing vault never break
 
 `SessionEnd` appends one line per ended session to `<vault>/.git/synapsidian/session-queue.jsonl`: the time, the session id, the transcript path, the folder and the reason it ended. It does nothing slow, because Claude Code stops these hooks as it exits: no uv, no Python environment, no model. It reads its input with `jq`, or `python3` when `jq` is missing.
 
-The evening run reads the queue and the transcripts later. Sessions the desktop app keeps open for days are also found by scanning recent transcripts. See [`synapsidian sessions`](/synapsidian/cli/sessions/).
+The evening run reads the queue and the transcripts later. Sessions the desktop app keeps open for days are also found by scanning recent transcripts. At its end it drops rows older than 14 days, so the queue stays small. See [`synapsidian sessions`](/synapsidian/cli/sessions/).
 
 ## Task tracking
 
