@@ -22,6 +22,10 @@ transcripts. Ported from the notion-devlogs harvester, with marks keyed by
                                             `doing`, with a Log line and today's Tasks block (D170)
   sessions.py tasks [--date D] [--write]    what happened to tasks that day; --write puts it in the
                                             daily note's Tasks block (D170)
+  sessions.py status                        pending days, days the evening run missed, last run,
+                                            missing transcripts, queue size (D175)
+  sessions.py compact [--dry-run]           drop queue and mark rows older than the scan window,
+                                            never a pending day's (D175)
 
 A (session, day) is pending when the session was queued for that day and never marked, or
 when its transcript has records on that day later than the last mark. Transcripts are found
@@ -61,6 +65,7 @@ import os
 import re
 import sys
 import tempfile
+import time
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
@@ -606,6 +611,176 @@ def cmd_mark(
     }
 
 
+# --- queue status and compaction (D175) ----------------------------------------------------
+
+ACTIVITY_MARK = "activity-mark"  # activity.py's mark: the last day the evening run looked at
+COMPACT_TRIES = 5
+
+
+def row_date(row: dict[str, Any]) -> dt.date | None:
+    try:
+        return dt.date.fromisoformat(str(row.get("date")))
+    except ValueError:
+        return None
+
+
+def queue_floor(state: State) -> dt.date | None:
+    """The first day `pending` looks at: the queue's earliest date (a compaction's floor row included)."""
+    return min((d for row in read_jsonl(state.queue) if (d := row_date(row))), default=None)
+
+
+def cmd_status(state: State, today: dt.date) -> dict[str, Any]:
+    """How far behind the evening run is, and how big the queue has grown."""
+    pending = state.pending()
+    yesterday = today - dt.timedelta(days=1)
+    missing = [
+        {"date": day, "session_id": sid}
+        for day, sessions in pending.items()
+        for sid, path in sorted(sessions.items())
+        if not path or not Path(path).is_file()
+    ]
+    marked = [t for row in read_jsonl(state.marks) if (t := local_time(row.get("marked_at")))]
+    try:
+        evening_day = (state.dir / ACTIVITY_MARK).read_text(encoding="utf-8").strip() or None
+    except OSError:
+        evening_day = None
+    floor = queue_floor(state)
+    return {
+        "ok": True,
+        "today": today.isoformat(),
+        "pending": {day: len(sessions) for day, sessions in pending.items()},
+        "oldest_pending": min(pending, default=None),
+        "missed": [day for day in pending if dt.date.fromisoformat(day) < yesterday],
+        "last_evening_day": evening_day,
+        "last_mark": max(marked).isoformat(timespec="seconds") if marked else None,
+        "missing_transcripts": missing,
+        "queue_rows": sum(1 for _ in read_jsonl(state.queue)),
+        "mark_rows": sum(1 for _ in read_jsonl(state.marks)),
+        "floor": floor.isoformat() if floor else None,
+    }
+
+
+def split_lines(data: bytes) -> list[tuple[str, dict[str, Any] | None]]:
+    """(line, parsed row or None) for each non-empty line; a line that isn't a JSON object stays as it is."""
+    out: list[tuple[str, dict[str, Any] | None]] = []
+    for line in data.decode("utf-8", errors="replace").splitlines():
+        if not line.strip():
+            continue
+        try:
+            row = json.loads(line)
+        except ValueError:
+            row = None
+        out.append((line, row if isinstance(row, dict) else None))
+    return out
+
+
+def complete_lines(path: Path) -> bytes:
+    """The file up to its last newline: a row the SessionEnd hook is still writing is not read."""
+    try:
+        data = path.read_bytes()
+    except OSError:
+        return b""
+    return data[: data.rfind(b"\n") + 1]
+
+
+def rewrite(path: Path, read: bytes, lines: list[str]) -> bool:
+    """Replace `path` with `lines`, carrying over whatever was appended since `read` was taken.
+
+    The SessionEnd hook appends without a lock, so the new file is swapped in only when the
+    original has not grown since the bytes were copied. False (nothing changed) when it keeps
+    growing or was rewritten by someone else.
+    """
+    tmp = path.with_name(path.name + ".compact")
+    copied = len(read)
+    tmp.write_text("".join(line + "\n" for line in lines), encoding="utf-8")
+    for _ in range(COMPACT_TRIES):
+        current = complete_lines(path)
+        if not current.startswith(read):
+            break
+        if len(current) > copied:
+            with tmp.open("ab") as handle:
+                handle.write(current[copied:])
+            copied = len(current)
+        if path.stat().st_size == copied:
+            tmp.replace(path)
+            return True
+        time.sleep(0.05)  # a row being written: let the hook finish it
+    tmp.unlink(missing_ok=True)
+    return False
+
+
+def cmd_compact(state: State, today: dt.date, dry_run: bool) -> dict[str, Any]:
+    """Drop queue and mark rows the pending scan can no longer need (D175).
+
+    Rows of days before the cutoff go: SCAN_DAYS before today, or the oldest pending day when
+    that is earlier, so unlogged work (another machine's queued sessions included) is never
+    dropped. The queue keeps one row with no session, `{"date": <floor>, "floor": true}`: `pending`
+    starts from the queue's earliest date, and without it a session open for weeks would bring
+    back days whose marks were dropped. Of several marks of one (session, day) only the latest counts,
+    so only it is kept.
+    """
+    pending = state.pending()
+    cutoff = today - dt.timedelta(days=SCAN_DAYS)
+    if pending:
+        cutoff = min(cutoff, dt.date.fromisoformat(min(pending)))
+    queue_read, marks_read = complete_lines(state.queue), complete_lines(state.marks)
+    queue_rows, mark_rows = split_lines(queue_read), split_lines(marks_read)
+
+    old_floor = min((d for _, row in queue_rows if row and (d := row_date(row))), default=None)
+    queue = [
+        line
+        for line, row in queue_rows
+        if row is None or (not row.get("floor") and ((d := row_date(row)) is None or d >= cutoff))
+    ]
+    floor = None
+    if old_floor and (len(queue) < len(queue_rows) or any(row and row.get("floor") for _, row in queue_rows)):
+        # Never below the old floor: days before it were never pending and must not become so.
+        floor = max(cutoff, old_floor)
+        queue.insert(0, json.dumps({"date": floor.isoformat(), "floor": True}))
+
+    latest: dict[tuple[object, object], dt.datetime] = {}
+    for _, row in mark_rows:
+        when = local_time(row.get("marked_at")) if row else None
+        if row and when:
+            key = (row.get("session_id"), row.get("date"))
+            latest[key] = max(when, latest.get(key, when))
+    marks, kept = [], set()
+    for line, row in mark_rows:
+        when = local_time(row.get("marked_at")) if row else None
+        if row is None or when is None:
+            marks.append(line)
+            continue
+        key = (row.get("session_id"), row.get("date"))
+        if ((d := row_date(row)) is not None and d < cutoff) or when < latest[key] or key in kept:
+            continue
+        kept.add(key)
+        marks.append(line)
+
+    result: dict[str, Any] = {
+        "ok": True,
+        "dry_run": dry_run,
+        "cutoff": cutoff.isoformat(),
+        "floor": (floor or old_floor).isoformat() if (floor or old_floor) else None,
+        "queue": {"before": len(queue_rows), "after": len(queue)},
+        "marks": {"before": len(mark_rows), "after": len(marks)},
+        "written": [],
+    }
+    if dry_run:
+        return result
+    for path, read, before, after in (
+        (state.queue, queue_read, queue_rows, queue),
+        (state.marks, marks_read, mark_rows, marks),
+    ):
+        if [line for line, _ in before] == after:
+            continue
+        if rewrite(path, read, after):
+            result["written"].append(path.name)
+        else:
+            result["ok"] = False
+            result["error"] = f"{path.name} kept changing; left as it was"
+    return result
+
+
 # --- Claude Code's auto memory (D136) ------------------------------------------------------
 
 MEMORY_SEEN = "memory-seen.json"
@@ -711,6 +886,11 @@ def main() -> None:
     tasks = sub.add_parser("tasks", help="what happened to tasks on a day")
     tasks.add_argument("--date", help="YYYY-MM-DD (default: today)")
     tasks.add_argument("--write", action="store_true", help="put it in the daily note's Tasks block")
+    status = sub.add_parser("status", help="pending days, missed evening runs, queue size")
+    status.add_argument("--today", help=argparse.SUPPRESS)
+    compact = sub.add_parser("compact", help="drop rows older than the scan window, never a pending day's")
+    compact.add_argument("--dry-run", action="store_true", help="say what would go, change nothing")
+    compact.add_argument("--today", help=argparse.SUPPRESS)
     args = parser.parse_args()
 
     if args.cmd == "track":
@@ -746,6 +926,13 @@ def main() -> None:
                     print(json.dumps(tasklog.write_day(vault_root, state, day)))
                 else:
                     print(tasklog.day_summary(vault_root, state, day), end="")
+            case "status":
+                print(json.dumps(cmd_status(state, dt.date.fromisoformat(args.today or dt.date.today().isoformat()))))
+            case "compact":
+                today = dt.date.fromisoformat(args.today or dt.date.today().isoformat())
+                result = cmd_compact(state, today, args.dry_run)
+                print(json.dumps(result))
+                sys.exit(0 if result["ok"] else 1)
             case "memory":
                 print(cmd_memory(state), end="")
             case "memory-mark":
