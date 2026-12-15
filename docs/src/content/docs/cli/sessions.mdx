@@ -72,7 +72,7 @@ The cutoff is 14 days before today, the window recent transcripts are scanned in
 
 The queue keeps one row with no session, `{"date": "<cutoff>", "floor": true}`. `pending` starts from the queue's earliest date, so this row keeps a session open for weeks from bringing back days whose marks were dropped, and keeps open sessions found when every other row is gone.
 
-The `SessionEnd` hook appends without a lock, so `compact` writes a new file and swaps it in only when nothing was appended meanwhile; a row appended while it worked is carried over. `--dry-run` prints the counts and writes nothing.
+The `SessionEnd` hook appends without a lock, so `compact` writes a new file, carries over the rows appended while it worked, and swaps it in only when the file has stopped growing. A row whose write starts in the same few milliseconds as the swap can still be lost; the evening run compacts once a day, so this is rare. `--dry-run` prints the counts and writes nothing.
 
 ## Two machines
 
