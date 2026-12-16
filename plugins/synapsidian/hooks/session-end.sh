@@ -29,18 +29,23 @@ state="$vault/.git/synapsidian"
 mkdir -p "$state" 2>/dev/null || exit 0
 now=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 day=$(date +%Y-%m-%d)
+# The machine (D176): transcripts stay on it, so another machine's evening run leaves the session alone.
+# Lower case, up to the first dot, as sessions.py compares it; SYNAPSIDIAN_HOST overrides it.
+host=$(printf '%s' "${SYNAPSIDIAN_HOST:-$(uname -n 2>/dev/null)}" | tr '[:upper:]' '[:lower:]')
+host=${host%%.*}
 
 if command -v jq >/dev/null 2>&1; then
-  printf '%s' "$input" | jq -c --arg ts "$now" --arg day "$day" \
+  printf '%s' "$input" | jq -c --arg ts "$now" --arg day "$day" --arg host "$host" \
     '{ts: $ts, date: $day, session_id: .session_id, transcript_path: .transcript_path,
-      cwd: .cwd, reason: (.reason // "other")}' >>"$state/session-queue.jsonl" 2>/dev/null
+      cwd: .cwd, reason: (.reason // "other"), host: (if $host == "" then null else $host end)}' >>"$state/session-queue.jsonl" 2>/dev/null
 elif command -v python3 >/dev/null 2>&1; then
   # -I: isolated mode, so a json.py in the session's folder is never imported instead of the stdlib.
-  printf '%s' "$input" | QUEUE="$state/session-queue.jsonl" TS="$now" DAY="$day" python3 -I -c '
+  printf '%s' "$input" | QUEUE="$state/session-queue.jsonl" TS="$now" DAY="$day" HOST="$host" python3 -I -c '
 import json, os, sys
 d = json.load(sys.stdin)
 row = {"ts": os.environ["TS"], "date": os.environ["DAY"], "session_id": d.get("session_id"),
-       "transcript_path": d.get("transcript_path"), "cwd": d.get("cwd"), "reason": d.get("reason", "other")}
+       "transcript_path": d.get("transcript_path"), "cwd": d.get("cwd"), "reason": d.get("reason", "other"),
+       "host": os.environ["HOST"] or None}
 with open(os.environ["QUEUE"], "a", encoding="utf-8") as f:
     f.write(json.dumps(row, ensure_ascii=False) + "\n")
 ' 2>/dev/null

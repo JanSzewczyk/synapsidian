@@ -73,7 +73,7 @@ def test_status_lists_missed_days_and_missing_transcripts(run, vault, state, pro
     assert out["pending"] == {"2026-10-12": 1, "2026-10-13": 2}
     assert out["oldest_pending"] == "2026-10-12"
     assert out["missed"] == ["2026-10-12"]  # yesterday's pending day is not missed yet
-    assert out["missing_transcripts"] == [{"date": "2026-10-13", "session_id": "sess-gone"}]
+    assert out["missing_transcripts"] == [{"date": "2026-10-13", "session_id": "sess-gone", "host": None}]
     assert out["last_evening_day"] == "2026-10-11"
     assert out["last_mark"].startswith("2026-10-11T")
     assert (out["queue_rows"], out["mark_rows"], out["floor"]) == (3, 1, "2026-10-12")
@@ -185,3 +185,44 @@ def test_rows_appended_while_compacting_are_kept(tmp_path, monkeypatch):
     assert sessions.rewrite(queue, read, [json.dumps(queued("s-new", "2026-11-05"))])
     assert rows(queue) == [queued("s-new", "2026-11-05"), late]
     assert not (tmp_path / "session-queue.jsonl.compact").exists()
+
+
+def test_another_machines_sessions_are_left_to_it(run, vault, state, projects, tmp_path):
+    """D176: a session another machine ended, its transcript not here, is neither marked nor counted as missed."""
+    today = dt.datetime.now(dt.UTC).date()
+    day, old = (today - dt.timedelta(days=2)).isoformat(), (today - dt.timedelta(days=20)).isoformat()
+    gone = str(tmp_path / "gone.jsonl")
+    here = transcript(projects, "b-here", f"{day}T12:00:00Z")
+    write(
+        state / "session-queue.jsonl",
+        [
+            {**queued("b-sess", day, gone), "host": "mac-b"},
+            {**queued("a-gone", day, gone), "host": "Mac-A"},  # this machine, spelled differently
+            queued("legacy", day, gone),  # a row from before D176
+            {**queued("b-here", day, here), "host": "mac-b"},  # its transcript is here: logged as usual
+            {**queued("b-old", old, gone), "host": "mac-b"},  # past the scan window: marked as missing
+        ],
+    )
+    env = {**UTC, "SYNAPSIDIAN_HOST": "Mac-A.local"}
+
+    _, digest = run("sessions", "digest", "--date", day, vault=vault, env=env)
+    assert "other machine (leave unmarked): b-sess\n" in digest + "\n"
+    missing = next(line for line in digest.splitlines() if line.startswith("transcript missing"))
+    assert set(missing.split(": ", 1)[1].split()) == {"a-gone", "legacy"}
+    assert "b-here" in digest.split("mark with:")[0]
+    _, old_digest = run("sessions", "digest", "--date", old, vault=vault, env=env)
+    assert "transcript missing (mark too): b-old" in old_digest
+    assert "other machine (leave unmarked): -" in old_digest
+
+    _, marked_out = run("sessions", "mark", "--date", day, "b-sess", "a-gone", "legacy", "b-here", vault=vault, env=env)
+    assert (marked_out["marked"], marked_out["held_for_other_machine"]) == (3, 1)
+
+    _, out = run("sessions", "status", "--today", today.isoformat(), vault=vault, env=env)
+    assert out["this_host"] == "mac-a"
+    assert out["other_machine"] == [{"date": day, "session_id": "b-sess", "host": "mac-b"}]
+    assert out["missing_transcripts"] == [{"date": old, "session_id": "b-old", "host": "mac-b"}]
+    assert out["missed"] == [old]  # a day waiting only for the other machine is not this machine's backlog
+
+    later = (today + dt.timedelta(days=20)).isoformat()
+    _, expired = run("sessions", "status", "--today", later, vault=vault, env=env)
+    assert expired["other_machine"] == [] and day in expired["missed"]
