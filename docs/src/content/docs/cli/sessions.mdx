@@ -86,7 +86,7 @@ The queue and the marks sit in the vault's `.git/` folder, so a vault synced bet
 - If the machine's name changes, its own sessions with a missing transcript wait those 14 days before they are marked.
 - A session still open on machine B is found only by B's scan of its own transcripts.
 - `compact` never drops a day pending in the shared queue, the other machine's included. It cannot see the other machine's open, never-queued sessions: a day of one of them older than 14 days that its machine never logged is no longer looked at.
-- Two machines rewriting the same file at once can leave sync conflict copies. Only the evening run compacts, so schedule it on one machine.
+- Schedule the evening run on each machine: a session is logged only by the machine that has its transcript. Give the two runs different times, so the sync finishes in between; two machines rewriting the same file at once (both run `compact`) can leave sync conflict copies.
 
 ## The day's tasks
 
