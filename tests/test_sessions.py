@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import json
+import platform
+import shutil
 import subprocess
 from pathlib import Path
 
@@ -377,6 +379,29 @@ def test_session_end_hook_queues_without_uv(vault, tmp_path):
     assert proc.returncode == 0
     row = json.loads((vault / ".git" / "synapsidian" / "session-queue.jsonl").read_text().splitlines()[0])
     assert (row["session_id"], row["transcript_path"], row["reason"]) == ("s1", "/t/s1.jsonl", "prompt_input_exit")
+
+
+@pytest.mark.parametrize("reader", ["jq", "python3"])
+def test_session_end_hook_names_the_machine(vault, tmp_path, reader):
+    """D176: the row says which machine ended the session, lower case and without a domain, with or without jq."""
+    tools = tmp_path / "bin"
+    tools.mkdir()
+    for name in ("cat", "mkdir", "date", "uname", "tr", reader):
+        found = shutil.which(name)
+        assert found, name
+        (tools / name).symlink_to(found)
+    payload = {"session_id": "s1", "transcript_path": "/t/s1.jsonl", "cwd": "/work"}
+    hook = str(ROOT / "hooks" / "session-end.sh")
+    base = {"PATH": str(tools), "HOME": str(tmp_path), "CLAUDE_PLUGIN_OPTION_VAULT_PATH": str(vault)}
+    subprocess.run(
+        [hook], input=json.dumps(payload), text=True, env={**base, "SYNAPSIDIAN_HOST": "Mac-B.local"}, check=True
+    )
+    subprocess.run([hook], input=json.dumps({**payload, "session_id": "s2"}), text=True, env=base, check=True)
+    queue = vault / ".git" / "synapsidian" / "session-queue.jsonl"
+    first, second = (json.loads(line) for line in queue.read_text().splitlines())
+    assert first["host"] == "mac-b"
+    expected = platform.node().lower().split(".", 1)[0] or None
+    assert second["host"] == expected
 
 
 @pytest.mark.parametrize("spelling", ["$HOME/Synapsidian", "${HOME}/Synapsidian", "~/Synapsidian"])

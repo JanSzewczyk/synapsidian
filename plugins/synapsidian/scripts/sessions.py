@@ -27,6 +27,10 @@ transcripts. Ported from the notion-devlogs harvester, with marks keyed by
   sessions.py compact [--dry-run]           drop queue and mark rows older than the scan window,
                                             never a pending day's (D175)
 
+Each queue row names the machine that ended the session (`host`, D176). Another machine's
+session whose transcript isn't here is left unmarked for its own evening run, on a line of
+its own, for up to the 14-day scan window; after that it is marked like any missing transcript.
+
 A (session, day) is pending when the session was queued for that day and never marked, or
 when its transcript has records on that day later than the last mark. Transcripts are found
 through the queue (SessionEnd) and by scanning recent ones, so a session that stays open for
@@ -62,6 +66,7 @@ import functools
 import hashlib
 import json
 import os
+import platform
 import re
 import sys
 import tempfile
@@ -543,8 +548,12 @@ def cmd_digest_date(state: State, day: dt.date) -> str:
     sessions = state.pending().get(day.isoformat(), {})
     saved = state.saved_at()
     marks = state.last_marks()
-    worked, trivial, missing = [], [], []
+    hosts = queued_hosts(state)
+    worked, trivial, missing, other = [], [], [], []
     for sid, raw_path in sessions.items():
+        if held(hosts.get(sid), raw_path, day, dt.date.today()):
+            other.append(sid)
+            continue
         # Already in the vault: work before a /synapsidian:save, and work up to this day's last mark.
         logged = [t for t in (saved.get(sid), marks.get((sid, day.isoformat()))) if t is not None]
         w, t, m = collect({sid: raw_path}, day=day, after=max(logged) if logged else None)
@@ -554,7 +563,7 @@ def cmd_digest_date(state: State, day: dt.date) -> str:
         trivial += t
         missing += m
     hint = f"{day.isoformat()} --until {taken.isoformat(timespec='seconds')}"
-    return report(f"Sessions on {day.isoformat()}", worked, trivial, missing, mark_hint=hint)
+    return report(f"Sessions on {day.isoformat()}", worked, trivial, missing, mark_hint=hint, other=other)
 
 
 def cmd_digest_since(since: dt.datetime) -> str:
@@ -574,7 +583,12 @@ def cmd_digest_since(since: dt.datetime) -> str:
 
 
 def report(
-    heading: str, worked: list[dict[str, Any]], trivial: list[str], missing: list[str], mark_hint: str | None
+    heading: str,
+    worked: list[dict[str, Any]],
+    trivial: list[str],
+    missing: list[str],
+    mark_hint: str | None,
+    other: list[str] | None = None,
 ) -> str:
     lines = [f"## {heading}: {len(worked)} with work", ""]
     lines += [render(d) for d in worked]
@@ -585,6 +599,7 @@ def report(
         lines.append(f"with work (mark after writing): {' '.join(d['session_id'] for d in worked) or '-'}")
         lines.append(f"no work worth logging (mark too): {' '.join(trivial) or '-'}")
         lines.append(f"transcript missing (mark too): {' '.join(missing) or '-'}")
+        lines.append(f"other machine (leave unmarked): {' '.join(other or []) or '-'}")
     return "\n".join(lines)
 
 
@@ -598,15 +613,18 @@ def cmd_mark(
     """
     stamp = (until or dt.datetime.now().astimezone()).astimezone(dt.UTC).isoformat(timespec="seconds")
     pending = state.pending().get(day.isoformat(), {})
+    hosts = queued_hosts(state)
     unique = list(dict.fromkeys(ids))
-    new = [i for i in unique if i in pending]
+    kept = [i for i in unique if i in pending and held(hosts.get(i), pending[i], day, dt.date.today())]
+    new = [i for i in unique if i in pending and i not in kept]
     rows = [{"session_id": i, "date": day.isoformat(), "marked_at": stamp, "note": note} for i in new]
     append_jsonl(state.marks, rows)
     remaining = len(state.pending().get(day.isoformat(), {}))
     return {
         "ok": True,
         "marked": len(new),
-        "already_marked": len(unique) - len(new),
+        "already_marked": len(unique) - len(new) - len(kept),
+        "held_for_other_machine": len(kept),
         "still_pending_that_day": remaining,
     }
 
@@ -629,16 +647,48 @@ def queue_floor(state: State) -> dt.date | None:
     return min((d for row in read_jsonl(state.queue) if (d := row_date(row))), default=None)
 
 
+def host_name(raw: str | None) -> str | None:
+    """A machine name as the SessionEnd hook writes it: lower case, up to the first dot (D176)."""
+    name = (raw or "").strip().lower().split(".", 1)[0]
+    return name or None
+
+
+def this_host() -> str | None:
+    return host_name(os.environ.get("SYNAPSIDIAN_HOST") or platform.node())
+
+
+def queued_hosts(state: State) -> dict[str, str]:
+    """{session_id: host} from the queue rows that name their machine."""
+    return {
+        str(row["session_id"]): name
+        for row in read_jsonl(state.queue)
+        if row.get("session_id") and (name := host_name(row.get("host")))
+    }
+
+
+def held(host: str | None, path: str | None, day: dt.date, today: dt.date) -> bool:
+    """Another machine's session, its transcript not here, still inside the scan window: leave it to that machine."""
+    if not host or host == this_host() or (path and Path(path).is_file()):
+        return False
+    return day >= today - dt.timedelta(days=SCAN_DAYS)
+
+
 def cmd_status(state: State, today: dt.date) -> dict[str, Any]:
     """How far behind the evening run is, and how big the queue has grown."""
     pending = state.pending()
     yesterday = today - dt.timedelta(days=1)
-    missing = [
-        {"date": day, "session_id": sid}
-        for day, sessions in pending.items()
-        for sid, path in sorted(sessions.items())
-        if not path or not Path(path).is_file()
-    ]
+    hosts = queued_hosts(state)
+    missing, other = [], []
+    open_days: set[str] = set()  # days with a session this machine can log or mark
+    for day, sessions in pending.items():
+        for sid, path in sorted(sessions.items()):
+            entry = {"date": day, "session_id": sid, "host": hosts.get(sid)}
+            if held(hosts.get(sid), path, dt.date.fromisoformat(day), today):
+                other.append(entry)
+                continue
+            open_days.add(day)
+            if not path or not Path(path).is_file():
+                missing.append(entry)
     marked = [t for row in read_jsonl(state.marks) if (t := local_time(row.get("marked_at")))]
     try:
         evening_day = (state.dir / ACTIVITY_MARK).read_text(encoding="utf-8").strip() or None
@@ -650,10 +700,12 @@ def cmd_status(state: State, today: dt.date) -> dict[str, Any]:
         "today": today.isoformat(),
         "pending": {day: len(sessions) for day, sessions in pending.items()},
         "oldest_pending": min(pending, default=None),
-        "missed": [day for day in pending if dt.date.fromisoformat(day) < yesterday],
+        "missed": [day for day in pending if day in open_days and dt.date.fromisoformat(day) < yesterday],
         "last_evening_day": evening_day,
         "last_mark": max(marked).isoformat(timespec="seconds") if marked else None,
         "missing_transcripts": missing,
+        "other_machine": other,
+        "this_host": this_host(),
         "queue_rows": sum(1 for _ in read_jsonl(state.queue)),
         "mark_rows": sum(1 for _ in read_jsonl(state.marks)),
         "floor": floor.isoformat() if floor else None,

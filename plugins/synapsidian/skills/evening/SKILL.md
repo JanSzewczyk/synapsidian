@@ -26,7 +26,7 @@ synapsidian activity days
 
 ## 2. For each day, oldest first
 
-1. **Digest** (a day with pending sessions; else skip to step 2): `synapsidian sessions digest --date <D>`, taken when you start that day (not all days up front: its `mark with:` time must be fresh). It prints one block per session with work (what the user asked for, files changed, notable commands, the subagents it ran, PRs, the tasks it worked on (`tasks:`), closing message; the subagents' files and commands are part of the session's) and three id lists at the end. Work done before a session's `/synapsidian:save` is already left out, and so is a session kept off the record (a folder in the `session_exclude_paths` option, or `#off-the-record` in a message): it is listed with the sessions to mark and nothing else. Mark it with them and never mention it.
+1. **Digest** (a day with pending sessions; else skip to step 2): `synapsidian sessions digest --date <D>`, taken when you start that day (not all days up front: its `mark with:` time must be fresh). It prints one block per session with work (what the user asked for, files changed, notable commands, the subagents it ran, PRs, the tasks it worked on (`tasks:`), closing message; the subagents' files and commands are part of the session's) and four id lists at the end: three to mark, then `other machine (leave unmarked)`, sessions another machine ended whose transcripts aren't here (D176). Never mark those; that machine's evening run logs them. A day whose only pending sessions are on that line counts as a day without pending sessions. Work done before a session's `/synapsidian:save` is already left out, and so is a session kept off the record (a folder in the `session_exclude_paths` option, or `#off-the-record` in a message): it is listed with the sessions to mark and nothing else. Mark it with them and never mention it.
 2. **Activity and current devlog:**
    - `synapsidian activity --date <D>`: the tasks closed that day, the meeting notes written in, the captures, and the notes created or edited outside synapsidian (Obsidian Git, by hand). The runs' own commits are already left out. An item with `in_devlog` is named by a bullet of the day.
    - A day with no pending sessions, and nothing here or from an add-on, ends now: write nothing, create no notes, and count it as looked at (step 9).
@@ -67,7 +67,7 @@ synapsidian activity days
    ```bash
    synapsidian commit --skill evening --message "devlog <D> + <main items filed>" "<rel>" ...
    ```
-8. **Mark the sessions** (a day with a digest), only after the commit succeeded: every id from the three lists at the end of the digest, with the digest's `mark with:` line (it carries the time the digest was taken, so work done in a still-open session after that time stays pending for the next run):
+8. **Mark the sessions** (a day with a digest), only after the commit succeeded: every id from the first three lists at the end of the digest (not `other machine`), with the digest's `mark with:` line (it carries the time the digest was taken, so work done in a still-open session after that time stays pending for the next run):
    ```bash
    synapsidian sessions mark --date <D> --until <time from "mark with:"> <ids with work> <ids with no work> <ids with missing transcript>
    ```

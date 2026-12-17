@@ -9,6 +9,36 @@ The sections before synapsidian-dock 0.6.0 were reconstructed from git history o
 commits that changed each plugin's version; some versions in between had no release commit of their
 own and are folded into the next one.
 
+## [0.41.0 synapsidian] — 2026-12-17
+
+### Added
+
+- `synapsidian sessions status`: pending days, days the evening run missed, its last run, missing transcripts and the queue size (D175).
+- `synapsidian sessions compact`: drops session-queue and mark rows older than the 14-day scan window, never a day still pending; the evening run ends with it (D175).
+- The morning brief says when the evening run is behind (`evening run behind: …` under Needs attention).
+
+### Changed
+
+- Session-queue rows name the machine that ended the session (`host`, or `SYNAPSIDIAN_HOST`). On a vault synced between machines, another machine's session whose transcript isn't here is left for that machine's evening run for up to 14 days instead of being marked as missing (D176). Schedule the evening run on each machine.
+
+## [0.18.1 synapsidian-projects] — 2026-12-17
+
+### Changed
+
+- Requires synapsidian ~0.41.0.
+
+## [0.9.4 synapsidian-work] — 2026-12-17
+
+### Changed
+
+- Requires synapsidian ~0.41.0.
+
+## [0.9.6 synapsidian-dock] — 2026-12-17
+
+### Changed
+
+- Requires synapsidian ~0.41.0.
+
 ## [0.40.0 synapsidian] — 2026-12-13
 
 ### Added

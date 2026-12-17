@@ -46,6 +46,8 @@ The run looks at the days with queued sessions, plus every day from the last one
 6. **Commit** everything touched for that day in one commit.
 7. **Mark** the day, and its sessions, as processed, only after the commit succeeded, the sessions with the time the digest was taken. Work done later in a session that is still open stays queued for the next run.
 
+Sessions another machine ended, whose transcripts aren't here, are left unmarked for that machine's evening run (D176).
+
 If a write or the commit fails, nothing is marked for that day, the failure is reported, and the run stops: the day stays queued.
 
 <Aside title="Sessions that stay open">

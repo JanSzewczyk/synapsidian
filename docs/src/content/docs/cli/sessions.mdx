@@ -38,7 +38,7 @@ Each session with work gets one block, headed by its title: the last name you ga
 - **Subagents:** the files and notable commands of the session's subagents (`<session>/subagents/agent-*.jsonl`), inside the same day or window, are added to the session's lists, and a `subagents:` line names each one by type and description. Their prompts and replies are left out; the folder, branch and privacy are the session's.
 - **Tasks:** a `tasks:` line names the tasks the session works on, by the [signals](/synapsidian/concepts/session-hooks/#task-tracking) the `Stop` hook uses.
 - **Scratch files** are never listed and never make a session count as work: the system temp folder, `/tmp`, any `scratchpad` folder, Claude Code's plan files (`~/.claude/plans`) and its auto memory (read with `memory`).
-- **Missing transcripts:** a queued session whose transcript is gone (deleted in the desktop app, or removed with its worktree) is listed under `transcript missing` to be marked; its work can't be read.
+- **Missing transcripts:** a queued session whose transcript is gone (deleted in the desktop app, or removed with its worktree) is listed under `transcript missing` to be marked; its work can't be read. A session another machine ended goes on the `other machine` line instead ([below](#two-machines)).
 
 ## Pending
 
@@ -54,10 +54,12 @@ The evening run passes the digest's `mark with:` time to `mark --until`, so work
 | --- | --- |
 | `pending` | each day with work not logged yet, with its number of sessions |
 | `oldest_pending` | the earliest of them |
-| `missed` | pending days before yesterday: the evening run missed or failed them. The [morning brief](/synapsidian/skills/morning/) says so under Needs attention |
+| `missed` | pending days before yesterday that this machine can log: the evening run missed or failed them. A day waiting only for another machine isn't counted. The [morning brief](/synapsidian/skills/morning/) says so under Needs attention |
 | `last_evening_day` | the last day the evening run looked at (`activity mark`) |
 | `last_mark` | when sessions were last marked |
-| `missing_transcripts` | pending sessions whose transcript isn't on this machine: deleted, removed with its worktree, or recorded on another machine |
+| `missing_transcripts` | pending sessions whose transcript isn't on this machine and that the evening run marks: deleted, removed with its worktree, or another machine's past 14 days. Each names its `host` |
+| `other_machine` | pending sessions another machine ended, left for its evening run |
+| `this_host` | this machine's name, as the queue rows spell it |
 | `queue_rows`, `mark_rows` | the size of the two files |
 | `floor` | the first day `pending` looks at |
 
@@ -78,10 +80,13 @@ The `SessionEnd` hook appends without a lock, so `compact` writes a new file, ca
 
 The queue and the marks sit in the vault's `.git/` folder, so a vault synced between machines (OneDrive, iCloud, Dropbox) shares them. The transcripts stay on the machine that recorded them.
 
-- `pending` on one machine also lists the other machine's queued sessions; their transcripts show under `missing_transcripts` and in the digest's `transcript missing` list. The evening run marks those, so a session machine B ended is lost to the devlog when machine A's evening run gets to it before B's does. Queue rows don't name their machine yet, so nothing tells the two apart.
+- Each queue row names the machine that ended the session (`host`, D176): `uname -n` in lower case, up to the first dot, so `Mac.local` and `Mac` are one machine. Set `SYNAPSIDIAN_HOST` for a name that doesn't change with the network; set it the same way for Claude Code and for the scheduled runs.
+- `pending` on one machine also lists the other machine's queued sessions. When the transcript isn't here, the digest puts them on the `other machine (leave unmarked)` line, `mark` skips them, and `status` lists them under `other_machine`, not under `missed`. Machine B's evening run logs them from its own transcripts.
+- After 14 days a session the other machine never logged (a machine no longer used) is treated as a missing transcript and marked, so the queue keeps shrinking. Rows written before D176 have no `host` and are marked as before.
+- If the machine's name changes, its own sessions with a missing transcript wait those 14 days before they are marked.
 - A session still open on machine B is found only by B's scan of its own transcripts.
 - `compact` never drops a day pending in the shared queue, the other machine's included. It cannot see the other machine's open, never-queued sessions: a day of one of them older than 14 days that its machine never logged is no longer looked at.
-- Two machines rewriting the same file at once can leave sync conflict copies. Only the evening run compacts, so schedule it on one machine.
+- Schedule the evening run on each machine: a session is logged only by the machine that has its transcript. Give the two runs different times, so the sync finishes in between; two machines rewriting the same file at once (both run `compact`) can leave sync conflict copies.
 
 ## The day's tasks
 
