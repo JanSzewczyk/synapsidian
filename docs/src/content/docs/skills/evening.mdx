@@ -54,6 +54,8 @@ The desktop app resumes sessions, so one session can show up on several days. A 
 
 The run never touches another day, and never touches today's `brief` or `agenda`, which belong to the morning run.
 
+After the last day it runs [`synapsidian sessions compact`](/synapsidian/cli/sessions/#keeping-the-queue-small), which drops queue and mark rows older than 14 days, never a day still waiting to be logged (D175).
+
 ## Gemini meeting notes
 
 With a Google Drive connector, it runs the import sweep of [`/synapsidian:meeting import today`](/synapsidian/skills/meeting/) for today and every earlier day it processed. Without one, the step is skipped without a word. Each import is its own commit.
@@ -79,6 +81,7 @@ synapsidian note set --file <task> --field status=done
 synapsidian sessions tasks --date <D> --write
 synapsidian sessions mark --date <D> --until <time> <ids>
 synapsidian sessions memory
+synapsidian sessions compact
 synapsidian note daily --date <D>
 synapsidian devlog get | set --date <D>
 synapsidian find "<topic>"

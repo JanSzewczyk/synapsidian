@@ -79,6 +79,14 @@ synapsidian activity days
    ```
    The next run looks again from this day on, so work done after this run still gets in.
 
+After the last day (not when a date was given in the arguments), trim the session queue:
+
+```bash
+synapsidian sessions compact
+```
+
+It drops queue and mark rows older than the 14-day scan window, never a day still pending (D175). Not in the report; if it prints `"ok": false`, add one line saying so.
+
 A session that stays open for days (the desktop app resumes them) shows up on every day it was used, also before it ends; a day it was already logged for shows only the work after the last mark.
 
 Never touch a day other than the one being processed, and never touch today's `brief` or `agenda` blocks (the morning run owns them).
