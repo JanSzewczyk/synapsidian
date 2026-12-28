@@ -12,9 +12,6 @@ dev = ["pytest>=9.2.0", "ruff>=0.17.8"]
 
 [tool.uv]
 package = false
-# markitdown pins magika 0.6, which doesn't bound onnxruntime; without this the lock picks a
-# release with no wheels for Python 3.14.
-constraint-dependencies = ["onnxruntime>=1.24.1"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
