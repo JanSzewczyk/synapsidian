@@ -9,6 +9,12 @@ The sections before synapsidian-dock 0.6.0 were reconstructed from git history o
 commits that changed each plugin's version; some versions in between had no release commit of their
 own and are folded into the next one.
 
+## [0.41.1 synapsidian] — 2026-12-29
+
+### Fixed
+
+- `synapsidian source`, and with it source copies in `/synapsidian:ingest` and `/synapsidian:research`, no longer fails on a fresh install or after an update when Python 3.15 is installed. The script now runs on Python 3.12 to 3.14, because `onnxruntime`, which it needs through `markitdown`, has no build for 3.15 yet.
+
 ## [0.41.0 synapsidian] — 2026-12-17
 
 ### Added
