@@ -1,6 +1,7 @@
 #!/usr/bin/env -S uv run --script
 # /// script
-# requires-python = ">=3.12"
+# # <3.15: markitdown needs onnxruntime, which has no wheels for 3.15 yet (1.32.0, 2026-12).
+# requires-python = ">=3.12,<3.15"
 # dependencies = [
 #   "pyyaml>=6.0.2",
 #   "httpx>=0.28.1",

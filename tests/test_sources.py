@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import itertools
 import json
+import re
+import tomllib
 from pathlib import Path
 
 import httpx
@@ -32,6 +34,17 @@ def save_html(tmp_path: Path, html: str, name: str = "page.html") -> str:
     path = tmp_path / name
     path.write_text(html, encoding="utf-8")
     return str(path)
+
+
+# --- script metadata ------------------------------------------------------------------------
+
+
+def test_uv_never_runs_source_on_a_python_without_onnxruntime_wheels():
+    # uv prefers the newest Python installed, and run.sh passes --no-config, so a .python-version can't pin it.
+    block = re.search(r"^# /// script\n(.*?)^# ///$", Path(source.__file__).read_text(encoding="utf-8"), re.M | re.S)
+    meta = tomllib.loads(re.sub(r"^# ?", "", block.group(1), flags=re.M))
+    assert any(dep.startswith("markitdown") for dep in meta["dependencies"])
+    assert meta["requires-python"] == ">=3.12,<3.15"
 
 
 # --- pure functions -------------------------------------------------------------------------
