@@ -9,6 +9,19 @@ The sections before synapsidian-dock 0.6.0 were reconstructed from git history o
 commits that changed each plugin's version; some versions in between had no release commit of their
 own and are folded into the next one.
 
+## [0.41.2 synapsidian] — 2027-01-01
+
+### Changed
+
+- `/synapsidian:evening` may run `synapsidian-projects task-prs` without asking.
+
+## [0.19.0 synapsidian-projects] — 2027-01-01
+
+### Added
+
+- The evening run marks, in the Log of open tasks, pull requests merged since, and adds `looks done` when none in that Log is still open. It closes nothing (D177).
+- `synapsidian-projects task-prs`.
+
 ## [0.41.1 synapsidian] — 2026-12-29
 
 ### Fixed
