@@ -35,7 +35,7 @@ Setup installs the schema extension into the vault (`.synapsidian/extensions/syn
 | **debug** | `/synapsidian-projects:debug`: keep a bug investigation: symptom, repro, what was tried, root cause, fix; closed as fixed or wontfix with a line on the hub |
 | **incident** | `/synapsidian-projects:incident`: write a blameless postmortem: summary, timeline, impact, root cause, what went well, action items filed as tasks; draft until you make it final |
 
-`/synapsidian:evening` runs `synapsidian-projects hook evening`: `synapsidian-projects repo-log` adds your commits and merged pull requests of the day in every `active` project's `repo` to the devlog, read only (`git log` without fetching, and `gh`).
+`/synapsidian:evening` runs `synapsidian-projects hook evening`: `synapsidian-projects repo-log` adds your commits and merged pull requests of the day in every `active` project's `repo` to the devlog, read only (`git log` without fetching, and `gh`). `task-prs` then marks, in the Log of open tasks, the pull requests merged since (`gh`), and flags a task with a merged one and none still open; it closes nothing.
 
 Tasks in a project are `/synapsidian:task` with the project; the weekly `/synapsidian:review` adds a line per active project. `/synapsidian:task refine` on a project's task runs `synapsidian-projects hook refine`, which finds the hub's repository on this device (`repo resolve`) and reads its code, read only.
 

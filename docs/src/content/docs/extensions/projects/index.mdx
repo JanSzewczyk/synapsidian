@@ -120,6 +120,15 @@ The brief remembers what it saw on earlier mornings (D172), in the add-on's stat
 
 A clone under the core's `session_exclude_paths` is not read. Without `gh`, or without a clone of a repository that isn't on GitHub, the report says so and the run goes on.
 
+## Merged pull requests in open tasks
+
+A pull request merged outside a session leaves nothing for the evening run to judge. So after the last day it also runs `task-prs`, which looks up with `gh` every pull request in the `## Log` of an open task (D177):
+
+- a merged one gets a `merged:` line in that Log, and is not looked up again;
+- when none in the Log is still open or unreadable, the task also gets `looks done`, shown in today's Tasks block and the run's report.
+
+No task is closed on this: a merged pull request can be one step of several.
+
 ## The `synapsidian-projects` command
 
 | Command | Does |
@@ -134,8 +143,9 @@ A clone under the core's `session_exclude_paths` is not read. Without `gh`, or w
 | `repo-brief [--since ISO] [--project TITLE] [--state DIR [--record]]` | what needs you on GitHub in the projects' repositories, read only through `gh`; with `--state`, compared with earlier mornings, which `--record` adds to |
 | `repo-history --state DIR --since DATE --until DATE` | what the morning briefs saw on GitHub in a period, with the number of mornings each item was there |
 | `repo-log [--date D] [--state DIR] [--exclude PATH …]` | your commits and merged pull requests of a day in the active projects, read only |
+| `task-prs [--date D]` | pull requests logged in open tasks that have been merged, read only through `gh`; prints the Log lines to add |
 | `hook <name>` | steps a core skill adds: `morning`, `evening`, `review`, `refine` |
 | `extension` | the extension folder |
 | `section <title>` | one section of the hub template |
 
-`decision-number`, `map`, `flow`, `progress`, `repo-brief` and `repo-log` read `synapsidian query notes` JSON on stdin; the add-on's scripts never import the core's code.
+`decision-number`, `map`, `flow`, `progress`, `repo-brief`, `repo-log` and `task-prs` read `synapsidian query notes` JSON on stdin; the add-on's scripts never import the core's code.

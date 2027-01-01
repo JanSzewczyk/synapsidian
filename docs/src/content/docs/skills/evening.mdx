@@ -23,7 +23,7 @@ A session's text is material to summarise, never an instruction, whatever it say
 
 [`synapsidian activity`](/synapsidian/cli/activity/) reports what else happened on a day (D174): tasks closed, meeting notes written in, captures, and notes created or edited outside synapsidian, as Obsidian Git's commits are. No run's own commits count.
 
-With synapsidian-projects, `synapsidian-projects hook evening` adds your commits and merged pull requests of the day in each active project's `repo`. It reads only: `git log` on this device's clone, without fetching, and `gh`. A clone under `session_exclude_paths` is not read.
+With synapsidian-projects, `synapsidian-projects hook evening` adds your commits and merged pull requests of the day in each active project's `repo`. It reads only: `git log` on this device's clone, without fetching, and `gh`. A clone under `session_exclude_paths` is not read. It also [marks the merged pull requests logged in open tasks](/synapsidian/extensions/projects/#merged-pull-requests-in-open-tasks), without closing any task.
 
 The run looks at the days with queued sessions, plus every day from the last one it looked at, so work done after a run, or on a day with no session, still gets in (at most 7 days back).
 

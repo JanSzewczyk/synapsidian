@@ -23,6 +23,8 @@ usage() {
   echo "                                       what the morning briefs saw on GitHub in a period" >&2
   echo "       synapsidian-projects repo-log [--date DATE] [--state DIR] [--exclude PATH ...]" >&2
   echo "                                       the day's commits and merged pull requests in the active projects (synapsidian query JSON on stdin)" >&2
+  echo "       synapsidian-projects task-prs [--date D]" >&2
+  echo "                                       merged pull requests logged in open tasks (synapsidian query JSON on stdin)" >&2
   echo "       synapsidian-projects hook <name>      print the steps a core synapsidian skill adds for projects" >&2
   echo "       synapsidian-projects extension        print the extension directory for synapsidian setup" >&2
   echo "       synapsidian-projects section <title>  print one '## <title>' section of the project hub template" >&2
@@ -49,6 +51,7 @@ case "$cmd" in
   architect) exec "$root/scripts/run.sh" "$root/scripts/architect.py" "$@" ;;
   repo-brief) exec "$root/scripts/run.sh" "$root/scripts/github.py" "$@" ;;
   repo-log) exec "$root/scripts/run.sh" "$root/scripts/repolog.py" "$@" ;;
+  task-prs) exec "$root/scripts/run.sh" "$root/scripts/taskprs.py" "$@" ;;
   repo-history) exec "$root/scripts/run.sh" "$root/scripts/seen.py" history "$@" ;;
   hook)
     name=${1:-}

@@ -21,3 +21,18 @@ Each of `repos` holds the user's `commits` (`sha`, `subject`) and `merged` pull 
 - Not worth a bullet: version bumps, merge and formatting commits, dependency updates (one bullet at most).
 
 `skipped` entries (`project`, `reason`) go into the report only, one line each, never into the devlog. If the command fails or is refused, carry on without the repositories and say so in one line.
+
+## Merged pull requests (D177)
+
+A pull request merged outside a session leaves nothing in a digest. **After the last day** (also when there was no day to process; not when a date was given in the arguments), once:
+
+```bash
+synapsidian query notes --type task --where status!=done --where status!=dropped --limit 100000 \
+  | synapsidian-projects task-prs --date <today>
+```
+
+For each of `tasks`, add its `lines` under the note's `## Log`, unchanged, with Edit. A task under a protected path stays untouched. **Never close a task on this**, also with `looks_done` true: a merged pull request can be one step of several, so the user closes it.
+
+When anything was added: `synapsidian sessions tasks --date <today> --write`, then `synapsidian commit --skill evening --message "merged pull requests"` with the task notes and every path in its `rels`.
+
+Report: one line per task, `[[title]]`, the pull request numbers and, with `looks_done`, that it can be closed; these lines follow "Nothing to log." too. `gh` other than `ok` or `unused`, and `skipped` entries: one line in the report. If the command fails or is refused, carry on and say so in one line.
